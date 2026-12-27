@@ -1,5 +1,5 @@
 /* 殴られ屋 — 10か所の背景。相手は (0,0,0) に立ち、こちらは +Z 側から見る */
-import { THREE, G, add, grp, sign, patPlane, mat } from './kit.js';
+import { THREE, G, add, grp, sign, patPlane, mat, canvasTex } from './kit.js';
 const PI = Math.PI;
 function tools(g) {
   return {
@@ -196,40 +196,81 @@ S.ring = function (g) {
     update: function (T) { ropes[0].position.z = -3.9 + Math.sin(T * 3) * 0.01; } };
 };
 
-/* 10. 野菜カット工場 */
+/* 10. 夜の高層ビル最上階の会長室(最大のボス ゼニマル用・第7弾 2026-12-27)。id は前のまま kojo */
+function bigPic(g, w, h, cw, ch, draw, p, basic) {   // 大きな絵の板(夜景など)
+  const t = canvasTex(cw, ch, draw);
+  const m = new THREE.Mesh(G.plane, basic ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshLambertMaterial({ map: t }));
+  m.scale.set(w, h, 1); m.position.set(p[0], p[1], p[2]); m.userData.tex = t; g.add(m); return m;
+}
+function skyline(x, cw, ch, seed, sky) {   // 夜景の絵(ビル・窓の明かり・星)
+  const gr = x.createLinearGradient(0, 0, 0, ch); gr.addColorStop(0, sky[0]); gr.addColorStop(1, sky[1]); x.fillStyle = gr; x.fillRect(0, 0, cw, ch);
+  for (let i = 0; i < 90; i++) { x.fillStyle = 'rgba(255,255,255,' + (0.3 + rnd(i + seed) * 0.7) + ')'; x.fillRect(rnd(i * 3 + seed) * cw, rnd(i * 7 + seed) * ch * 0.45, 2, 2); }
+  for (let L = 0; L < 3; L++) {
+    let bx = -10; const base = ch * (0.5 + L * 0.13), col = ['#1d2350', '#151a3c', '#0c1028'][L];
+    while (bx < cw) { const bw = 26 + rnd(bx + L * 99 + seed) * 50, bh = ch * (0.12 + rnd(bx * 1.3 + L + seed) * 0.32) * (1.2 - L * 0.2);
+      x.fillStyle = col; x.fillRect(bx, base - bh, bw, ch);
+      for (let wy = base - bh + 6; wy < ch; wy += 9) for (let wx = bx + 4; wx < bx + bw - 5; wx += 8) if (rnd(wx * 0.7 + wy * 1.9 + L + seed) > 0.55) { x.fillStyle = ['#ffe9a0', '#fff6d8', '#ffc870', '#bfe6ff'][Math.floor(rnd(wx + wy + seed) * 4)]; x.fillRect(wx, wy, 4, 5); }
+      if (rnd(bx + 7 + seed) > 0.75) { x.fillStyle = '#ff3a3a'; x.fillRect(bx + bw / 2 - 2, base - bh - 5, 4, 4); }
+      bx += bw + 2 + rnd(bx + seed) * 8; }
+  }
+}
+function goldMan(g, x, y, z, sc) {   // 自分の 金の像
+  const gm = grp(g, x, y, z), M = { glow: 0x4a3000 }, C = 0xf4c20d;
+  add(gm, G.cyl, 0x2a1a10, [0, 0.35, 0], [0.42, 0.7, 0.42]); add(gm, G.cyl, C, [0, 0.72, 0], [0.45, 0.05, 0.45], null, M);
+  add(gm, G.sph, C, [0, 1.25 * sc, 0], [0.42 * sc, 0.5 * sc, 0.36 * sc], null, M); add(gm, G.sph, C, [0, 1.92 * sc, 0], 0.26 * sc, null, M);
+  add(gm, G.sph, C, [0, 2.04 * sc, -0.04], [0.27 * sc, 0.2 * sc, 0.3 * sc], null, M);
+  for (const s of [-1, 1]) { add(gm, G.cyl, C, [s * 0.14 * sc, 0.88 * sc, 0], [0.1 * sc, 0.34 * sc, 0.1 * sc], null, M); }
+  add(gm, G.cyl, C, [-0.45 * sc, 1.62 * sc, 0], [0.08 * sc, 0.55 * sc, 0.08 * sc], [0, 0, 0.5], M);   // 手を あげて いばる
+  add(gm, G.sph, C, [-0.6 * sc, 1.88 * sc, 0], 0.09 * sc, null, M);
+  add(gm, G.cyl, C, [0.42 * sc, 1.2 * sc, 0.05], [0.08 * sc, 0.42 * sc, 0.08 * sc], [0, 0, -0.9], M);
+  return gm;
+}
 S.kojo = function (g) {
   const t = tools(g);
-  t.floor(function (x) { x.fillStyle = '#9cc9a8'; x.fillRect(0, 0, 128, 128); x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 2; x.strokeRect(0, 0, 128, 128); }, [16, 16]);
-  patPlane(g, 22, 4.2, [22, 5], function (x) { x.fillStyle = '#f7fbfc'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#c9d9de'; x.lineWidth = 5; x.strokeRect(0, 0, 128, 128); }, [0, 2.1, -6.2]);
-  t.B(0x7fb3c8, [0, 0.5, -6.15], [22, 1.0, 0.06]); t.B(0xeef4f6, [0, 4.2, -3], [22, 0.06, 8]);
-  for (let i = -1; i <= 1; i++) { t.B(0xffffff, [i * 2.6, 4.1, -2.4], [1.6, 0.05, 0.3], null, { basic: 1 }); }
-  // ベルトコンベア(左右)と流れる野菜
-  const veg = [];
-  for (const s of [-1, 1]) {
-    const x = s * 1.85; t.B(0x37474f, [x, 0.86, -3], [0.75, 0.06, 6.4]); t.B(0xb0bec5, [x - 0.4, 0.84, -3], [0.05, 0.14, 6.4]); t.B(0xb0bec5, [x + 0.4, 0.84, -3], [0.05, 0.14, 6.4]);
-    for (let k = 0; k < 4; k++) { t.B(0x90a4ae, [x - 0.34, 0.42, -0.3 - k * 1.8], [0.06, 0.84, 0.06]); t.B(0x90a4ae, [x + 0.34, 0.42, -0.3 - k * 1.8], [0.06, 0.84, 0.06]); }
-    for (let i = 0; i < 7; i++) { const v = grp(g, x + (rnd(i * 2 + s) - 0.5) * 0.3, 0.9, 0), kind = (i + (s > 0 ? 1 : 0)) % 3;
-      if (kind === 0) { add(v, G.sph, 0x9ccc65, [0, 0.14, 0], [0.17, 0.15, 0.17]); add(v, G.sph, 0xc5e1a5, [0.02, 0.2, 0.03], [0.12, 0.09, 0.12]); }
-      else if (kind === 1) { add(v, G.cone, 0xff8f00, [0, 0.05, 0], [0.05, 0.34, 0.05], [PI / 2, 0, 0.3]); add(v, G.cone, 0x43a047, [0, 0.05, -0.2], [0.04, 0.1, 0.04], [-PI / 2, 0, 0]); }
-      else { add(v, G.cyl, 0xfafafa, [0, 0.07, 0], [0.065, 0.42, 0.065], [PI / 2, 0, 0.2]); add(v, G.cone, 0x66bb6a, [0, 0.07, -0.27], [0.06, 0.14, 0.06], [-PI / 2, 0, 0]); }
-      v.userData.o = i / 7 + (s > 0 ? 0.07 : 0); v.userData.s = s; veg.push(v); }
-    // カット機
-    t.B(0xcfd8dc, [x, 1.45, -4.6], [0.95, 1.1, 0.9]); t.B(0x78909c, [x, 1.0, -4.12], [0.6, 0.22, 0.05]); t.S(s < 0 ? 0xef5350 : 0x66bb6a, [x + 0.3, 1.8, -4.14], 0.05, null, { basic: 1 });
-  }
-  // まん中うしろ: キャベツの大きな青いカゴ(ボスがつっこむ)
-  t.B(0x1e88e5, [0, 0.36, -2.25], [1.25, 0.72, 0.9]); t.B(0x1565c0, [0, 0.74, -2.25], [1.33, 0.07, 0.98]);
-  for (let i = 0; i < 9; i++) t.S(i % 3 ? 0x9ccc65 : 0xaed581, [-0.42 + (i % 3) * 0.42 + rnd(i) * 0.06, 0.78 + (i > 5 ? 0.12 : 0), -2.52 + Math.floor(i / 3) * 0.26], [0.2, 0.17, 0.2]);
-  t.B(0xffd54f, [-0.95, 0.2, -2.9], [0.6, 0.4, 0.45]); t.B(0xffd54f, [-0.95, 0.62, -2.9], [0.6, 0.4, 0.45]); t.B(0xef6c00, [1.0, 0.2, -3.0], [0.6, 0.4, 0.45]);
-  sign(g, '衛生第一', { w: 1.7, h: 0.42, bg: '#2e7d32', fg: '#fff', p: [0, 3.3, -6.12] });
-  sign(g, '私語厳禁', { w: 1.0, h: 0.3, bg: '#fff', fg: '#c62828', border: '#c62828', p: [-2.3, 2.5, -6.12] });
-  sign(g, '手洗い\nヨシ!', { w: 0.7, h: 0.7, bg: '#fff59d', fg: '#1b5e20', p: [2.3, 2.5, -6.12] });
-  sign(g, 'ムダ口より\n手を動かせ', { w: 1.2, h: 0.5, bg: '#ffffff', fg: '#333', border: '#90a4ae', p: [0, 2.55, -6.12] });
-  // ビニールのれんの出入り口
-  t.B(0x455a64, [-4.2, 1.2, -6.1], [1.6, 2.4, 0.08]); for (let i = 0; i < 8; i++) t.B(0xc8f0ff, [-4.85 + i * 0.19, 1.15, -6.02], [0.17, 2.2, 0.01], null, { a: 0.45 });
-  t.C(0xffffff, [4.0, 3.0, -6.12], [0.3, 0.03, 0.3], [PI / 2, 0, 0]); t.B(0x222222, [4.0, 3.1, -6.08], [0.02, 0.2, 0.01]); t.B(0x222222, [4.08, 3.0, -6.08], [0.16, 0.02, 0.01]);
-  return { bnd: { zMin: -1.45, xMax: 1.3 }, bg: 0xeef6f8, fog: [0xeef6f8, 10, 34], hemi: [0xffffff, 0x9cc9a8, 1.4], sun: [0xffffff, 1.15, [0, 4, 3]],
-    update: function (T) { veg.forEach(function (v) { const k = (v.userData.o + T * 0.09) % 1; v.position.z = -4.3 + k * 4.7; v.position.y = 0.9 + Math.abs(Math.sin(T * 9 + v.userData.o * 40)) * 0.006; }); } };
+  t.floor(function (x) { x.fillStyle = '#8e1020'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#a5162a'; x.fillRect(4, 4, 120, 120); x.strokeStyle = '#d9a520'; x.lineWidth = 3; x.beginPath(); x.moveTo(64, 14); x.lineTo(114, 64); x.lineTo(64, 114); x.lineTo(14, 64); x.closePath(); x.stroke(); x.fillStyle = '#d9a520'; x.beginPath(); x.arc(64, 64, 6, 0, 7); x.fill(); }, [18, 18]);
+  // 大きな窓と夜景
+  bigPic(g, 34, 13, 1024, 392, function (x, cw, ch) { skyline(x, cw, ch, 3, ['#05081e', '#26205a']); }, [0, 4.0, -13], true);
+  t.B(0x241812, [0, 0.25, -6.25], [22, 0.5, 0.3]); t.B(0x241812, [0, 4.55, -6.25], [22, 0.5, 0.3]);
+  for (let i = -5; i <= 5; i++) t.B(0xb8860b, [i * 1.6, 2.4, -6.2], [0.08, 4.4, 0.12]);
+  t.B(0xb8860b, [0, 2.4, -6.2], [22, 0.05, 0.1]);
+  t.B(0x9ab0ff, [0, 2.4, -6.3], [22, 4.4, 0.02], null, { basic: 1, a: 0.06 });
+  for (const s of [-1, 1]) { t.B(0x3a2014, [s * 5.6, 2.3, -2], [0.3, 4.6, 9]); for (let i = 0; i < 4; i++) t.B(0x4a2a1a, [s * 5.44, 2.3, -5 + i * 2], [0.04, 4.2, 1.8]); }   // 木の かべ
+  t.B(0x1a0e0a, [0, 4.6, -2], [12, 0.1, 9]);
+  // シャンデリア
+  const ch = grp(g, -2.7, 4.05, -2.8); add(ch, G.cyl, 0xb8860b, [0, 0.45, 0], [0.02, 0.9, 0.02]);
+  add(ch, G.tor, 0xf4c20d, [0, 0, 0], [0.55, 0.55, 0.5], [PI / 2, 0, 0], { glow: 0x5a3c00 }); add(ch, G.tor, 0xf4c20d, [0, -0.25, 0], [0.32, 0.32, 0.5], [PI / 2, 0, 0], { glow: 0x5a3c00 });
+  const gems = [];
+  for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; gems.push(add(ch, G.sph, 0xfffbe8, [Math.cos(a) * 0.55, -0.12, Math.sin(a) * 0.55], [0.045, 0.08, 0.045], null, { basic: 1 })); add(ch, G.sph, 0xfff2b0, [Math.cos(a) * 0.55, 0.06, Math.sin(a) * 0.55], 0.05, null, { basic: 1 }); }
+  for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2; gems.push(add(ch, G.sph, 0xfffbe8, [Math.cos(a) * 0.32, -0.38, Math.sin(a) * 0.32], [0.04, 0.075, 0.04], null, { basic: 1 })); }
+  add(ch, G.sph, 0xfff6cc, [0, -0.5, 0], [0.07, 0.13, 0.07], null, { basic: 1 });
+  t.K(0xffe2a0, [-2.7, 2.0, -2.8], [2.4, 3.8, 2.4], null, { basic: 1, a: 0.05 });
+  // まん中うしろ: 札束が ぎっしりの 大きな金庫(ゼニマルが つっこむ)
+  t.B(0x4a5560, [0, 0.36, -2.3], [1.3, 0.72, 0.95]); t.B(0x3a434c, [0, 0.03, -2.3], [1.36, 0.06, 1.0]);
+  t.C(0xcfd8dc, [0, 0.4, -1.81], [0.13, 0.04, 0.13], [PI / 2, 0, 0]); t.C(0x37474f, [0, 0.4, -1.79], [0.03, 0.02, 0.03], [PI / 2, 0, 0]);
+  for (const s of [-1, 1]) t.B(0xb0bec5, [s * 0.42, 0.36, -1.82], [0.06, 0.4, 0.04]);
+  sign(g, '金庫', { w: 0.36, h: 0.16, bg: '#f4c20d', fg: '#3a2000', p: [0, 0.62, -1.815] });
+  t.B(0x3a434c, [0, 1.02, -2.95], [1.3, 0.08, 0.7], [-2.1, 0, 0]);   // あいたふた(うしろへ たおれている)
+  for (let i = 0; i < 12; i++) { const bx = -0.45 + (i % 4) * 0.3, bz = -2.6 + Math.floor(i / 4) * 0.28; t.B(0x9ccc65, [bx, 0.76 + (i % 3) * 0.03, bz], [0.24, 0.08 + (i % 3) * 0.05, 0.12]); t.B(0xfff8e1, [bx, 0.8 + (i % 3) * 0.05, bz], [0.06, 0.09 + (i % 3) * 0.05, 0.125]); }
+  for (let i = 0; i < 10; i++) t.C(0xf4c20d, [-0.5 + rnd(i + 40) * 1.0, 0.8 + rnd(i) * 0.1, -2.15 - rnd(i + 9) * 0.3], [0.06, 0.02, 0.06], [rnd(i) * 1.5, 0, rnd(i + 2)], { glow: 0x4a3000 });
+  // まわりに 札束・金の延べ棒
+  for (let i = 0; i < 4; i++) { t.B(0x9ccc65, [-1.15 + i * 0.12, 0.06 + (i % 2) * 0.12, -2.3 + (i % 2) * 0.05], [0.24, 0.1, 0.12], [0, 0.2 * i, 0]); }
+  for (let i = 0; i < 5; i++) t.B(0xf4c20d, [1.05 + (i % 3) * 0.17, 0.05 + Math.floor(i / 3) * 0.09, -2.35], [0.15, 0.08, 0.3], null, { glow: 0x5a3c00 });
+  // 左うしろ: 自分の 金の像
+  const statue = goldMan(g, -2.8, 0, -3.9, 1.0);
+  sign(g, '偉大なる\nゼニマル会長', { w: 0.8, h: 0.34, bg: '#2a1a10', fg: '#f4c20d', p: [-2.8, 0.42, -3.47] });
+  // 右うしろ: 大きな つくえと 赤いいす
+  t.B(0x5a2a14, [2.6, 0.38, -3.6], [2.0, 0.76, 0.9]); t.B(0x7a3a1a, [2.6, 0.78, -3.6], [2.1, 0.05, 1.0]);
+  t.B(0xb71c1c, [2.6, 0.75, -4.4], [0.9, 1.5, 0.3]); t.B(0xb71c1c, [2.6, 0.5, -4.1], [0.9, 0.2, 0.6]);
+  t.B(0xf4c20d, [2.0, 0.86, -3.5], [0.3, 0.1, 0.2], null, { glow: 0x4a3000 }); t.C(0xf4c20d, [2.0, 0.96, -3.5], [0.05, 0.25, 0.05], [0, 0, PI / 2], { glow: 0x4a3000 });
+  sign(g, '会長', { w: 0.5, h: 0.18, bg: '#f4c20d', fg: '#3a2000', p: [2.6, 0.92, -3.12], r: [-0.3, 0, 0] });
+  sign(g, '社訓\n金が すべて', { w: 1.0, h: 0.6, bg: '#fffbe8', fg: '#5a1a1a', border: '#b8860b', p: [4.2, 2.6, -6.1] });
+  sign(g, '休むな\n帰るな', { w: 0.7, h: 0.5, bg: '#fffbe8', fg: '#5a1a1a', border: '#b8860b', p: [-4.2, 2.6, -6.1] });
+  // 金の つぼ(左右)
+  for (const s of [-1, 1]) { t.S(0xf4c20d, [s * 4.4, 0.45, -4.6], [0.32, 0.42, 0.32], null, { glow: 0x4a3000 }); t.C(0xf4c20d, [s * 4.4, 0.92, -4.6], [0.16, 0.18, 0.16], null, { glow: 0x4a3000 }); }
+  return { bnd: { zMin: -1.45, xMax: 1.3 }, bg: 0x070a22, fog: [0x0b0d2a, 11, 34], hemi: [0xffe6b8, 0x3a1020, 1.25], sun: [0xfff0d0, 1.5, [0.5, 4, 3]],
+    update: function (T) { ch.rotation.z = Math.sin(T * 0.8) * 0.02; ch.rotation.y = T * 0.15; statue.rotation.y = Math.sin(T * 0.4) * 0.15; } };
 };
+
 
 /* 作者の作業部屋(NOBU 用) */
 S.sakusha = function (g) {
@@ -255,18 +296,40 @@ S.sakusha = function (g) {
   return { bnd: { zMin: -2.0, xMax: 1.0 }, bg: 0xe9e2d4, fog: [0xe9e2d4, 9, 30], hemi: [0xfff6e6, 0x8a6a4a, 1.25], sun: [0xfff2dc, 1.3, [0.5, 3, 3]] };
 };
 
-/* ひみつの部屋(殴りたい放題)。顔が画面いっぱいなので、うしろは ごほうびらしく きらきらに */
+/* 特別ステージ: 夜の屋上ヘリポート(ゼニマル殴り放題)。顔が画面いっぱいなので、まわりに 街の明かり・動くサーチライト・金のヘリ */
 S.room = function (g) {
   const t = tools(g);
-  t.floor(function (x) { x.fillStyle = '#3a1140'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#4a1a55'; x.fillRect(0, 0, 64, 64); x.fillRect(64, 64, 64, 64); }, [30, 30]);
-  t.B(0x2a0c36, [0, 3, -3.2], [14, 8, 0.2]);
-  sign(g, '殴りたい放題', { w: 3.4, h: 0.7, bg: '#2a0c36', fg: '#ff7ad1', border: '#ff7ad1', p: [0, 2.75, -3.05], glow: 1 });
-  for (const s of [-1, 1]) { t.K(0xfff0a0, [s * 1.3, 2.4, -1.4], [1.1, 4.4, 1.1], [0, 0, s * 0.35], { basic: 1, a: 0.07 }); t.S(0xffffff, [s * 2.0, 4.4, -1.4], 0.16, null, { basic: 1 }); }
-  const hearts = [];
-  for (let i = 0; i < 26; i++) { const c = [0xff7ad1, 0xffe14a, 0x7ad0ff, 0xb388ff][i % 4], m = add(g, G.sph, c, [(rnd(i) - 0.5) * 5, rnd(i + 7) * 4, -0.8 - rnd(i + 3) * 2.2], 0.03 + rnd(i + 5) * 0.05, null, { basic: 1 }); m.userData.o = rnd(i + 11); hearts.push(m); }
-  for (let i = 0; i < 9; i++) t.B([0xff7ad1, 0xffe14a, 0x7ad0ff][i % 3], [-2 + i * 0.5, 3.4 - Math.sin(i / 8 * PI) * 0.3, -3.0], [0.2, 0.26, 0.02], [0, 0, 0.3], { basic: 1 });
-  return { bnd: { zMin: 0, xMax: 0 }, bg: 0x2a0c36, fog: [0x2a0c36, 6, 20], hemi: [0xffffff, 0x8a5a8a, 1.3], sun: [0xfff4e8, 1.5, [0.6, 1.2, 3]],
-    update: function (T) { hearts.forEach(function (m, i) { m.position.y = ((m.userData.o * 4 + T * (0.25 + (i % 5) * 0.06)) % 4.2); m.position.x += Math.sin(T * 1.3 + i) * 0.0015; }); } };
+  t.floor(function (x) { x.fillStyle = '#3a3f4a'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#434957'; for (let i = 0; i < 30; i++) x.fillRect(rnd(i) * 128, rnd(i + 70) * 128, 3, 3); }, [16, 16]);
+  // ヘリポートの 丸と H
+  t.C(0xf7c600, [0, 0.012, -1.6], [2.4, 0.01, 2.4]); t.C(0x3a3f4a, [0, 0.016, -1.6], [2.2, 0.01, 2.2]);
+  t.B(0xf7f7f7, [-0.55, 0.02, -1.6], [0.26, 0.01, 1.6]); t.B(0xf7f7f7, [0.55, 0.02, -1.6], [0.26, 0.01, 1.6]); t.B(0xf7f7f7, [0, 0.02, -1.6], [1.1, 0.01, 0.26]);
+  const edge = []; for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2; edge.push(t.S(0x7dff8a, [Math.cos(a) * 2.6, 0.05, -1.6 + Math.sin(a) * 2.6], 0.05, null, { basic: 1 })); }
+  // まわりの 低い さく
+  for (const s of [-1, 1]) t.B(0x9aa4b0, [s * 4.2, 0.5, -2], [0.05, 0.05, 9]); t.B(0x9aa4b0, [0, 0.5, -6.5], [8.4, 0.05, 0.05]);
+  // 遠くの 夜景(下に 街の明かり)と 月
+  bigPic(g, 46, 16, 1024, 356, function (x, cw, ch) { skyline(x, cw, ch, 21, ['#020414', '#1c1648']); }, [0, 2.6, -18], true);
+  t.S(0xfff6d0, [5.5, 7.5, -16], 0.9, null, { basic: 1 }); t.S(0xfff6d0, [5.5, 7.5, -16.2], 1.4, null, { basic: 1, a: 0.12 });
+  const city = []; for (let i = 0; i < 60; i++) city.push(t.S([0xffe9a0, 0xffc870, 0xbfe6ff, 0xff8a8a][i % 4], [(rnd(i) - 0.5) * 30, -0.6 - rnd(i + 3) * 2, -8 - rnd(i + 5) * 8], 0.05 + rnd(i + 8) * 0.05, null, { basic: 1 }));
+  // 金の 自家用ヘリ(うしろ)
+  const heli = grp(g, 2.6, 0, -4.6); heli.rotation.y = -0.5;
+  add(heli, G.sph, 0xf4c20d, [0, 0.75, 0], [0.9, 0.62, 0.62], null, { glow: 0x4a3000 }); add(heli, G.sph, 0x6ab0ff, [0.5, 0.85, 0], [0.42, 0.36, 0.5], null, { a: 0.7 });
+  add(heli, G.cyl, 0xf4c20d, [-1.3, 0.85, 0], [0.09, 1.4, 0.09], [0, 0, PI / 2], { glow: 0x4a3000 }); add(heli, G.box, 0xf4c20d, [-2.0, 1.05, 0], [0.08, 0.5, 0.3], null, { glow: 0x4a3000 });
+  for (const s of [-1, 1]) add(heli, G.box, 0x37474f, [0, 0.05, s * 0.45], [1.4, 0.05, 0.06]);
+  add(heli, G.cyl, 0x37474f, [0, 1.42, 0], [0.04, 0.18, 0.04]);
+  const rotor = grp(heli, 0, 1.52, 0); add(rotor, G.box, 0x222831, [0, 0, 0], [3.2, 0.03, 0.14]); add(rotor, G.box, 0x222831, [0, 0, 0], [0.14, 0.03, 3.2]);
+  sign(heli, 'ZENI', { w: 0.6, h: 0.22, bg: '#f4c20d', fg: '#5a1f8a', p: [-0.2, 0.75, 0.63] });
+  // うごく サーチライト
+  const beams = []; for (const s of [-1, 1]) { const b = grp(g, s * 3.2, 0, -6); add(b, G.cyl, 0x37474f, [0, 0.3, 0], [0.18, 0.6, 0.18]); const c = add(b, G.cone, 0xfff4c0, [0, 3.6, 0], [1.4, 6.6, 1.4], [PI, 0, 0], { basic: 1, a: 0.07 }); beams.push({ g: b, s: s }); }
+  // 「特別ステージ」の ネオン
+  sign(g, '★ 特別ステージ ★', { w: 2.4, h: 0.4, bg: '#140a2a', fg: '#ffd54f', border: '#ff5aa5', p: [0, 3.35, -4.6], glow: 1 });
+  const twk = []; for (let i = 0; i < 22; i++) { const m = add(g, G.sph, [0xffe14a, 0xfff6c0, 0xffb300][i % 3], [(rnd(i) - 0.5) * 6, 0.4 + rnd(i + 7) * 3.6, -1.6 - rnd(i + 3) * 2.4], 0.025 + rnd(i + 5) * 0.035, null, { basic: 1 }); m.userData.o = rnd(i + 11); twk.push(m); }   // 金色の きらきら
+  return { bnd: { zMin: 0, xMax: 0 }, bg: 0x05071c, fog: [0x0a0a26, 9, 40], hemi: [0xfff0dc, 0x2a2a4a, 1.3], sun: [0xfff4e8, 1.5, [0.6, 1.2, 3]],
+    update: function (T) {
+      rotor.rotation.y = T * 1.2;
+      beams.forEach(function (b, i) { b.g.rotation.z = b.s * (0.35 + Math.sin(T * 0.6 + i * 2) * 0.3); b.g.rotation.x = 0.15 * Math.sin(T * 0.45 + i); });
+      edge.forEach(function (m, i) { m.visible = ((Math.floor(T * 6) + i) % 4) !== 0; });
+      twk.forEach(function (m, i) { m.position.y = 0.3 + ((m.userData.o * 4 + T * (0.2 + (i % 5) * 0.05)) % 4); });
+    } };
 };
 
 export function buildStage(id) {

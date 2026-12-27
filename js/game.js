@@ -13,7 +13,7 @@ const AUTO = /auto/.test(HASH), autoQ = [], AUTO_LAG = (function () { const m = 
 const CFG = { TIME: 60, T_OUT: 0.085, T_BACK: 0.13, BEST_KEY: 'nagurare-best-v1', CLEAR_KEY: 'nagurare-clear-v1', WARN_KEY: 'nagurare-warned-v1', HEAD_PT: 7, BODY_PT: 4, DMG: [5, 13, 24, 38, 56, 78] };
 const WORDS = { head: ['バキッ!', 'ゴッ!', 'パァン!', 'ドゴッ!', 'ベチン!', 'ガツン!', 'バチーン!', 'メキッ!'], body: ['ボスッ', 'ドスッ', 'ボコッ', 'ズン', 'ドムッ', 'ボフッ'], crit: ['会心!!', 'クリーンヒット!!', 'どまんなか!!', 'ジャストミート!!'] };
 const SP_NAMES = ['怒りのドドドラッシュ', 'スッキリ大噴火パンチ', '日ごろのうらみ百連発', 'ごほうびメガトンラッシュ', 'ストレス全部のせ連打'];
-const CARD_BG = { shokudo: 0xc9a06a, konbini: 0x26346e, washitsu: 0xa9b27a, office: 0x8a9aae, yuenchi: 0x6aa9cc, neon: 0x3a1a5a, chikurin: 0x7fae72, shiro: 0x1a2550, ring: 0x2a3f7a, kojo: 0xa9c9cf, room: 0x5a1a4a, sakusha: 0xc9b99a };
+const CARD_BG = { shokudo: 0xc9a06a, konbini: 0x26346e, washitsu: 0xa9b27a, office: 0x8a9aae, yuenchi: 0x6aa9cc, neon: 0x3a1a5a, chikurin: 0x7fae72, shiro: 0x1a2550, ring: 0x2a3f7a, kojo: 0x2a2266, room: 0x14183e, sakusha: 0xc9b99a };
 const MOOD_EX = { nasty: 'idle', lie: 'smug', provoke: 'hen', angry: 'angry', irk: 'irk', sorry: 'beg', cry: 'cry', fake: 'smug' }, MOOD_KIND = { sorry: 'cute', cry: 'cute', angry: 'ouch', irk: 'ouch' };
 const ROOM_I = CHARS.length - 1;
 
@@ -73,12 +73,14 @@ function main() {
       else if (kind === 'impact') { star(9, 31, 13, '#ffffff'); star(9, 22, 9, '#ffe14a'); }
       else if (kind === 'gold') { star(9, 31, 13, '#fff6b0'); star(9, 24, 10, '#ff9a1a'); }
       else if (kind === 'tooth') { x.fillStyle = '#fff'; x.strokeStyle = '#17102b'; x.lineWidth = 3; x.beginPath(); x.moveTo(-14, -18); x.lineTo(14, -18); x.lineTo(14, 2); x.lineTo(8, 20); x.lineTo(2, 4); x.lineTo(-4, 20); x.lineTo(-14, 2); x.closePath(); x.fill(); x.stroke(); }
+      else if (kind === 'coin') { x.fillStyle = '#b8860b'; x.beginPath(); x.arc(0, 0, 25, 0, 7); x.fill(); x.fillStyle = '#ffd23a'; x.beginPath(); x.arc(-1, -1, 21, 0, 7); x.fill(); x.fillStyle = '#9a6a00'; x.font = '900 26px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('¥', 0, 1); x.fillStyle = '#fff8c8'; x.beginPath(); x.ellipse(-9, -10, 6, 3, -0.6, 0, 7); x.fill(); }   /* 新ボス(第7弾): 金貨 */
+      else if (kind === 'bill') { x.rotate(-0.25); x.fillStyle = '#4f7a3a'; x.fillRect(-29, -16, 58, 32); x.fillStyle = '#cfe8b0'; x.fillRect(-26, -13, 52, 26); x.fillStyle = '#a9d18e'; x.beginPath(); x.ellipse(8, 0, 10, 10, 0, 0, 7); x.fill(); x.fillStyle = '#3a5a2a'; x.font = '900 15px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('¥', -12, 1); }   /* 新ボス(第7弾): お札 */
       else if (kind === 'heart') { x.fillStyle = '#ff7ab0'; x.beginPath(); x.moveTo(0, 22); x.bezierCurveTo(-34, -4, -16, -30, 0, -10); x.bezierCurveTo(16, -30, 34, -4, 0, 22); x.fill(); }
     });
   }
-  const PT = {}; ['sweat', 'star', 'dust', 'smoke', 'petal', 'leaf', 'paper', 'soul', 'twinkle', 'impact', 'gold', 'tooth', 'heart'].forEach(function (k) { PT[k] = ptex(k); });
+  const PT = {}; ['sweat', 'star', 'dust', 'smoke', 'petal', 'leaf', 'paper', 'soul', 'twinkle', 'impact', 'gold', 'tooth', 'heart', 'coin', 'bill'].forEach(function (k) { PT[k] = ptex(k); });
   const parts = [];
-  for (let i = 0; i < 90; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: PT.star, transparent: true, depthWrite: false })); sp.visible = false; sp.renderOrder = 5; scene.add(sp); parts.push({ sp: sp, life: 0, max: 1, v: new THREE.Vector3(), g: 0, size: 0.1, grow: 0, spin: 0 }); }
+  for (let i = 0; i < 160; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: PT.star, transparent: true, depthWrite: false })); sp.visible = false; sp.renderOrder = 5; scene.add(sp); parts.push({ sp: sp, life: 0, max: 1, v: new THREE.Vector3(), g: 0, size: 0.1, grow: 0, spin: 0 }); }
   function spawn(kind, x, y, z, vx, vy, vz, life, size, g, grow, spin) {
     let p = null; for (let i = 0; i < parts.length; i++) if (parts[i].life <= 0) { p = parts[i]; break; }
     if (!p) return;
@@ -92,12 +94,19 @@ function main() {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * PI * 2, r = Math.random();
       if (kind === 'dust' || kind === 'smoke') spawn(kind, x + Math.cos(a) * 0.2, y + r * 0.3, z + Math.sin(a) * 0.2, Math.cos(a) * 1.3 * r, 0.3 + r * 0.6, Math.sin(a) * 0.6, 0.55 + r * 0.3, kind === 'smoke' ? 0.34 : 0.3, 0, 1.3, 0);
+      else if (kind === 'coin') spawn(kind, x, y, z, Math.cos(a) * 2.6 * k, (1.8 + r * 2.8) * k, Math.sin(a) * 1.2 * k + 0.6 * k, 1.0, 0.11 * k, -7 * k, 0, 10);   /* 新ボス(第7弾): 金貨は はねて飛ぶ */
+      else if (kind === 'bill') spawn(kind, x, y, z, Math.cos(a) * 1.9 * k, (1.2 + r * 2.0) * k, Math.sin(a) * 0.9 * k + 0.4 * k, 1.6 + r * 0.6, (S.room ? 0.14 : 0.2) * k, -1.6 * k, 0, (Math.random() - 0.5) * 9);   /* お札は ひらひら */
       else if (kind === 'star' || kind === 'tooth' || kind === 'heart') spawn(kind, x, y, z, Math.cos(a) * 2.4 * k, (1.5 + r * 2.5) * k, Math.sin(a) * 1.2 * k + (kind === 'tooth' ? 1 : 0), 0.8, (kind === 'tooth' ? 0.13 : 0.17) * k, -7 * k, 0, 8);
       else if (kind === 'sweat') spawn(kind, x, y, z, Math.cos(a) * 1.8 * k, (1.2 + r * 2.4) * k, (0.5 + r) * k, 0.45, 0.085 * k, -9 * k, 0, 0);
       else if (kind === 'soul') spawn(kind, x, y, z, 0, 0.75, 0, 1.7, 0.42, 0, 0, 0);
       else if (kind === 'twinkle') spawn(kind, x, y, z, 0, 0, 0, 0.55, 0.1 * k, 0, 2.6, 3);
       else spawn(kind, x + (Math.random() - 0.5) * 0.5, y + (Math.random() - 0.5) * 0.4, z, Math.cos(a) * 1.6, 1.2 + r * 2.6, Math.sin(a) * 1.0, 1.5 + r * 0.5, kind === 'paper' ? 0.19 : 0.13, -3.2, 0, (Math.random() - 0.5) * 12);
     }
+  }
+  /* 新ボス(第7弾): 画面じゅうに お札・金貨を ふらせる(紙ふぶき)。もう画面の中に ちらばった所から 始める */
+  function rain(kind, n) {
+    const dd = S.room ? camBase.z * 0.6 : 2.0, cz = camBase.z - dd, hh = TANH * dd, hw = hh * ASP;
+    for (let i = 0; i < n; i++) spawn(kind, camBase.x + rand(-1.1, 1.1) * hw, LOOKY + rand(-0.6, 1.25) * hh, cz + rand(-0.15, 0.15) * dd, rand(-0.25, 0.25) * hh, -rand(0.25, 0.6) * hh, 0, rand(1.8, 2.8), (kind === 'bill' ? 0.11 : 0.07) * dd * (1 + Math.random() * 0.4), 0, 0, rand(-5, 5));
   }
   function updateParts(dt) {
     for (let i = 0; i < parts.length; i++) { const p = parts[i]; if (p.life <= 0) continue;
@@ -135,7 +144,7 @@ function main() {
   }
   function say(text, kind, sec) {
     if (S.state !== 'play' && S.state !== 'ready') return;
-    const d = S.R.def, who = d.room || d.boss ? 'イヤミ田さん' : d.name.split(' ').pop();
+    const d = S.R.def, who = d.who || d.name.split(' ').pop();   // 新ボス(第7弾): 名前の札は def.who
     bubble.textContent = ''; const tag = document.createElement('i'); tag.textContent = who; bubble.appendChild(tag); bubble.appendChild(document.createTextNode(text));
     bubble.style.fontSize = text.length > 12 ? 'clamp(19px, 5.5vw, 30px)' : ''; bubble.className = 'on ' + (kind || 'taunt'); S.sayT = sec || 1.9; S.bubLow = true; S.bubH = bubble.offsetHeight + 24;
     placeBubble(); void bubble.offsetWidth; bubble.classList.add('in');
@@ -149,7 +158,7 @@ function main() {
     say: function (t) { say(t, 'ouch', 1.8); },
     dmg: function (t, lv) { pop(t, 'dmg', W / 2, H * (S.room ? 0.3 : 0.36)); SFX.pop(); S.hitstop = Math.max(S.hitstop, 0.07); S.flash = Math.max(S.flash, 0.12); if (S.R) { S.R.hc.getWorldPosition(_v); burst('star', 5 + lv, [_v.x, _v.y, _v.z + 0.1], true); } },
     flash: function (a) { S.flash = Math.max(S.flash, a); },
-    burst: burst
+    burst: burst, rain: rain
   };
   function moodLine(name) { const A = S.ai, k = 'm_' + name; if (!A.bag[k] || !A.bag[k].length) A.bag[k] = shuffled(S.R.def.moods[name]); return A.bag[k].pop(); }
   function nextLine(kind) { const A = S.ai, d = S.R.def; if (!A.bag[kind] || !A.bag[kind].length) A.bag[kind] = shuffled(d[kind]); return A.bag[kind].pop(); }
@@ -265,7 +274,8 @@ function main() {
     impactFx(g.world, (head ? 1.5 : 1) * (crit ? 1.7 : 1) * (S.room ? 0.2 : g.far), special || crit);
     burst(head ? 'sweat' : 'star', head ? 4 : 2, [g.world.x, g.world.y, g.world.z], true);
     if (crit) { burst('tooth', 2, [g.world.x, g.world.y, g.world.z], true); burst('star', 6, [g.world.x, g.world.y, g.world.z], true); pop(pick(WORDS.crit), 'crit', g.sx, g.sy - 46); SFX.combo(8); }
-    if (S.room && S.hits % 9 === 0) burst('heart', 2, [g.world.x, g.world.y, g.world.z], true);
+    if (d.hitFx) d.hitFx(FX, g.world, { n: S.hits, combo: S.combo, time: S.time, room: S.room });   // 新ボス(第7弾): 殴るたびに お金が飛ぶ
+    else if (S.room && S.hits % 9 === 0) burst('heart', 2, [g.world.x, g.world.y, g.world.z], true);
     pop(pick(WORDS[kind]), kind + (special ? ' gold' : ''), g.sx + rand(-26, 26), g.sy + rand(-30, 6));
     SFX.punch(head, S.combo); if (Math.random() < 0.3) SFX.grunt(d.voice);
     vib(crit ? [30, 20, 40] : head ? 22 : 12);
@@ -327,9 +337,9 @@ function main() {
   add(fist, G.sph, 0xff8a8a, [-0.03, 0.06, 0.07], [0.035, 0.022, 0.04]);
   add(fist, G.cyl, 0xffffff, [0, 0, -0.13], [0.078, 0.07, 0.078], [PI / 2, 0, 0]);
   add(fist, G.cyl, 0xe21f26, [0, 0, -0.19], [0.072, 0.05, 0.072], [PI / 2, 0, 0]);
-  const fistArm = add(scene, G.cyl, 0xa9d8ee, [0, 0, 0], [0.05, 1, 0.05]); fistArm.visible = false;
+  const fistArm = add(scene, G.cyl, 0xa9d8ee, [0, 0, 0], [0.05, 1, 0.05]); fistArm.visible = false; fistArm.material = new THREE.MeshLambertMaterial({ color: 0xa9d8ee });   // 新ボス(第7弾): 腕の色は 相手の服に合わせる
   [fist, fistArm].forEach(function (o) { o.traverse(function (m) { if (m.isMesh) { m.frustumCulled = false; m.renderOrder = 8; } }); });
-  /* イヤミ田さんの手につける 真っ赤なグローブ(構えるときだけ見える) */
+  /* ボスの手につける 真っ赤なグローブ(構えるときだけ見える) */
   function fakeGloves(R) {
     if (R.acc.fg) return R.acc.fg;
     R.acc.fg = R.arms.map(function (a) { const g = grp(a.el, 0, -0.3, 0.01); add(g, G.sph, 0xe21f26, [0, 0, 0], [0.085, 0.095, 0.1]); add(g, G.sph, 0xc5161d, [a.s * 0.07, 0, 0.02], [0.035, 0.045, 0.055]); add(g, G.cyl, 0xffffff, [0, 0.075, 0], [0.065, 0.05, 0.065]); g.traverse(function (m) { m.frustumCulled = false; }); g.visible = false; return g; });
@@ -340,7 +350,7 @@ function main() {
     if (S.fake) return;
     if (!A.mood) A.mood = { name: 'nasty', t: 0, dur: 1.7 };
     A.mood.t += dt;
-    if (S.fakeT <= 0 && S.time > 5) { S.fake = { t: 0, bz: 0, g: 0, wind: 0, punch: false, hit: false, said: false, lock: true }; S.fakeT = 1e9; fakeGloves(S.R); bubble.className = ''; S.sayT = 0; return; }   // 1分に1回だけ
+    if (S.fakeT <= 0 && S.time > 5) { S.fake = { t: 0, bz: 0, g: 0, wind: 0, punch: false, hit: false, said: false, lock: true }; S.fakeT = 1e9; fakeGloves(S.R); { const o = S.R.def.out; fistArm.material.color.set(o.fore || o.sleeve || o.top); } bubble.className = ''; S.sayT = 0; return; }   // 1分に1回だけ
     if (A.mood.t >= A.mood.dur) {
       const pool = p < 0.25 ? ['nasty', 'nasty', 'provoke', 'lie', 'angry'] : p < 0.6 ? ['nasty', 'provoke', 'lie', 'angry', 'irk', 'irk', 'sorry', 'cry'] : ['sorry', 'sorry', 'cry', 'cry', 'lie', 'provoke', 'angry', 'irk'];
       let n; do { n = pick(pool); } while (n === A.mood.name);
@@ -358,7 +368,7 @@ function main() {
     f.g = t < T_BACK ? ease.out(t / T_BACK) : t < T_FWD ? 1 : 1 - clamp((t - T_FWD) / (T_END - T_FWD), 0, 1);
     f.wind = t > T_GUARD && t < T_WIND ? ease.out((t - T_GUARD) / (T_WIND - T_GUARD)) : 0;
     fg[0].visible = fg[1].visible = f.g > 0.05;
-    if (t > 0.5 && !f.s1) { f.s1 = 1; SFX.whoosh(); say('いくわよ〜…', 'taunt', 0.75); }
+    if (t > 0.5 && !f.s1) { f.s1 = 1; SFX.whoosh(); say(R.def.fakeSay || 'いくわよ〜…', 'taunt', 0.75); }
     if (t > 0.85 && !f.s2) { f.s2 = 1; SFX.whoosh(); }
     // パンチ: 本物の手を かくして、のびる腕の先のグローブが こちらへ飛んでくる
     const k = t < T_WIND ? 0 : t < T_HIT ? ease.in2((t - T_WIND) / (T_HIT - T_WIND)) : t < T_RET ? 1 : 1 - ease.io(clamp((t - T_RET) / (T_FWD - T_RET), 0, 1));
@@ -371,10 +381,10 @@ function main() {
       fistArm.position.copy(_sh).addScaledVector(_f0, 0.5); fistArm.quaternion.setFromUnitVectors(_up, _f0.normalize()); fistArm.scale.set(0.045, len, 0.045); fistArm.visible = true;
       if (!f.hit && t >= T_HIT) { f.hit = true; S.shake = 7; S.flash = 0.55; S.fovKick = -4; SFX.thud(); SFX.punch(true, 40); vib([90, 30, 60]); }
     } else { fist.visible = false; fistArm.visible = false; }
-    if (!f.said && t >= T_SAY) { f.said = true; f.lock = false; big('いまの、\nビビったでしょ?', 'huge'); SFX.combo(1); }
+    if (!f.said && t >= T_SAY) { f.said = true; f.lock = false; big(R.def.fakeBig || 'いまの、\nビビったでしょ?', 'huge'); SFX.combo(1); }
     if (t >= T_END) {
       fist.visible = false; fistArm.visible = false; fg[0].visible = fg[1].visible = false; S.fake = null;
-      const A = S.ai; A.mood = { name: 'fake', t: 0, dur: 2.4 }; let ln = moodLine('fake'); if (/ビビったでしょ/.test(ln)) ln = moodLine('fake'); say(ln, 'taunt', 2.2);
+      const A = S.ai; A.mood = { name: 'fake', t: 0, dur: 2.4 }; let ln = moodLine('fake'); if (/ビビった(でしょ|だろ)/.test(ln)) ln = moodLine('fake'); say(ln, 'taunt', 2.2);
     }
   }
 
@@ -406,6 +416,7 @@ function main() {
   function smokeAt(x, z) { burst('smoke', 7, [x, 1.0, z + 0.1], true); }
   function doWarp(x, z) {
     const A = S.ai, P = S.R.P;
+    if (S.R.def.warpFx) S.R.def.warpFx(FX, P.x, P.z);   // 新ボス(第7弾): 札束を まいて 消える
     smokeAt(P.x, P.z); SFX.poof(); A.hidden = true; A.unhide = 0.17; P.x = x; P.z = z; P.jump = 0;
     if (A.mv) { A.mv.tx = x; A.mv.tz = z; A.mv.x0 = x; A.mv.z0 = z; }
   }
@@ -588,9 +599,10 @@ function main() {
       grid.appendChild(b);
     });
     // ひみつの箱(ボス・NOBU・ほかの1人を ダウンさせた人だけ)
+    const RD = CHARS[ROOM_I], BOSS_D = CHARS.find(function (c) { return c.id === 'boss'; });   // 新ボス(第7弾): 文字は chars.js から
     const open = boxOpen(), s = document.createElement('button'); s.type = 'button'; s.className = 'card secret' + (open ? ' open' : '');
-    if (open) s.innerHTML = '<img alt="" src="' + (portraits[ROOM_I] || '') + '"><div class="txt"><div class="nm">♡ 殴りたい放題の部屋 ♡</div><div class="kt">画面いっぱいの あの顔を、ただ連打するだけ。ごほうびの部屋だよ。</div><div class="row"><span class="best">' + (best.room ? '最高 ' + best.room + '発' : 'さあ、どうぞ!') + '</span></div></div>';
-    else s.innerHTML = '<div class="q">？？？</div><div class="txt"><div class="nm">ひみつの箱</div><div class="kt">この3人を ダウンさせた人だけが、たどりつける おへや だよ ♡<br>' + ['ボス(イヤミ田さん)', 'NOBU', 'ほかの だれか1人'].map(function (t, k) { const ok = k === 0 ? cleared.boss : k === 1 ? cleared.nobu : otherDown(); return (ok ? '✅ ' : '⬜ ') + t; }).join('<br>') + '</div><div class="row"><span class="best">のこり ' + boxLeft().length + ' つ</span></div></div></div>';
+    if (open) s.innerHTML = '<img alt="" src="' + (portraits[ROOM_I] || '') + '"><div class="txt"><div class="nm">' + RD.card.nm + '</div><div class="kt">' + RD.card.kt + '</div><div class="row"><span class="best">' + (best.room ? '最高 ' + best.room + '発' : 'さあ、どうぞ!') + '</span></div></div>';
+    else s.innerHTML = '<div class="q">？？？</div><div class="txt"><div class="nm">ひみつの箱</div><div class="kt">' + RD.boxKt + ' ♡<br>' + ['ボス(' + BOSS_D.who + ')', 'NOBU', 'ほかの だれか1人'].map(function (t, k) { const ok = k === 0 ? cleared.boss : k === 1 ? cleared.nobu : otherDown(); return (ok ? '✅ ' : '⬜ ') + t; }).join('<br>') + '</div><div class="row"><span class="best">のこり ' + boxLeft().length + ' つ</span></div></div></div>';
     s.addEventListener('click', function (ev) { s.blur(); SFX.unlock(); if (open) { SFX.tap(); goFull(ev); tryStart(ROOM_I); } else { SFX.miss(); s.classList.remove('no'); void s.offsetWidth; s.classList.add('no'); } });
     grid.appendChild(s);
   }
@@ -613,14 +625,15 @@ function main() {
     S.cmtN = CHARS[i].chatty ? 3 : 10; spEl.className = ''; sukiEl.className = ''; gloveMat.color.set(0xe21f26); gloveMat2.color.set(0xc5161d);
     const tm = /[#&]t=(\d+)/.exec(HASH); if (tm) S.time = +tm[1]; S.time0 = S.time;
     const lm = /[#&]lv=(\d)/.exec(HASH); if (lm && +lm[1]) applyProg(LV_AT[+lm[1] - 1] + 0.01, false);
-    $('hits').firstChild.nodeValue = '0'; $('combo').className = 'stroke'; $('foeName').textContent = d.room ? 'なぐりたい放題' : d.name; show('gaugeWrap', !d.room);
+    $('hits').firstChild.nodeValue = '0'; $('combo').className = 'stroke'; $('foeName').textContent = d.room ? (d.foe || 'なぐりたい放題') : d.name; show('gaugeWrap', !d.room);
     show('select', false); show('result', false); show('pause', false); show('warn', false); show('hud', true); show('ready', true);
-    $('readyWho').textContent = d.room ? '♡ ごほうびの部屋 ♡' : 'VS ' + d.name; $('readyTxt').textContent = 'READY…';
+    $('readyWho').textContent = d.room ? (d.ready || '♡ ごほうびの部屋 ♡') : 'VS ' + d.name; $('readyTxt').textContent = 'READY…';
     S.state = 'ready'; S.readyT = 0; gl[0].t = gl[1].t = -1;
     say(d.lines[0], 'taunt', 1.3);
     SFX.bgm(true, [55, 62, 49, 58, 65, 52, 46, 61, 55, 50, 44, 65][i]);
   }
   function finish() {
+    if (S.R && S.R.def.finFx) S.R.def.finFx(FX);   // 新ボス(第7弾): 終わりの 紙ふぶき
     S.state = 'finish'; S.finT = 1.7; big('そこまで!', 'red'); SFX.bell(3); SFX.bgm(false); bubble.className = ''; sukiEl.className = ''; S.ai.open = null; vib([60, 50, 60, 50, 120]);
   }
   function showResult() {

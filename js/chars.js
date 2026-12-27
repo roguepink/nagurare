@@ -86,6 +86,13 @@ function drawMouth(x, type, cx, my, f, lv) {
     case 'grit':   // 歯をくいしばる
       x.fillStyle = '#fff'; x.moveTo(cx - 24, my - 9); x.lineTo(cx + 24, my - 11); x.lineTo(cx + 22, my + 12); x.lineTo(cx - 22, my + 10); x.closePath(); x.fill(); x.stroke();
       x.strokeStyle = '#4a1c18'; x.lineWidth = 2; x.beginPath(); x.moveTo(cx - 22, my); x.lineTo(cx + 22, my); for (let i = -2; i <= 2; i++) { x.moveTo(cx + i * 8, my - 9); x.lineTo(cx + i * 8, my + 11); } x.stroke(); gap(cx - 16, my - 9, 8, 9); break;
+    case 'zeni':   // にやり。金歯が光る(第7弾ボス)
+      x.moveTo(cx - 26, my + 2); x.quadraticCurveTo(cx, my + 9, cx + 30, my - 12); x.lineTo(cx + 28, my + 4); x.quadraticCurveTo(cx + 4, my + 19, cx - 26, my + 2); x.closePath();
+      x.fillStyle = '#f6cf3a'; x.fill(); x.stroke(); x.strokeStyle = '#8a5a00'; x.lineWidth = 2; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(cx - 8 + i * 8, my + 3 - i * 3); x.lineTo(cx - 8 + i * 8, my + 13 - i * 3); x.stroke(); } gap(cx + 8, my - 2, 7, 11); break;
+    case 'laugh':   // ガッハッハ(大口・金歯ずらり)
+      x.fillStyle = '#5a1414'; x.moveTo(cx - 36, my - 10); x.quadraticCurveTo(cx, my - 2, cx + 36, my - 10); x.quadraticCurveTo(cx + 32, my + 38, cx, my + 40); x.quadraticCurveTo(cx - 32, my + 38, cx - 36, my - 10); x.closePath(); x.fill(); x.stroke();
+      x.fillStyle = '#f6cf3a'; x.fillRect(cx - 29, my - 8, 58, 10); x.strokeStyle = '#8a5a00'; x.lineWidth = 2; for (let i = -3; i <= 3; i++) { x.beginPath(); x.moveTo(cx + i * 8, my - 8); x.lineTo(cx + i * 8, my + 2); x.stroke(); }
+      x.fillStyle = '#ff8a8a'; x.beginPath(); x.ellipse(cx, my + 27, 17, 8, 0, 0, 7); x.fill(); gap(cx + 4, my - 8, 8, 10); break;
     case 'wavy': x.moveTo(cx - 20, my); for (let i = 0; i <= 20; i++) x.lineTo(cx - 20 + i * 2, my + Math.sin(i * 0.95) * 5); x.stroke(); break;
   }
 }
@@ -266,26 +273,79 @@ function hairCap(R, color, theta, tilt, sc, parent) {
 }
 function once(st, key, cond, fn) { if (cond && !st[key]) { st[key] = 1; fn(); } }
 
-/* ボス(工場のおばさん)の服。ひみつの部屋でも使う */
-function bossDress(R, K) {
-  const perm = grp(R.hc); for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2, r = i % 2 ? 0.62 : 0.3; add(perm, G.sph, 0x7a4d86, [Math.cos(a) * K.hr * r, K.hr * (0.78 + (i % 2 ? -0.12 : 0.1)), Math.sin(a) * K.hr * r - K.hr * 0.1], K.hr * 0.3); }
-  const cap = grp(R.hc); R.acc.cap = cap; R.capTilt = 0;
-  const cg = new THREE.SphereGeometry(K.hr * 1.1, 22, 10, 0, PI * 2, 0, 0.5 * PI), cm = new THREE.Mesh(cg, mat(0xffffff, { ds: 1 })); cm.rotation.x = -0.5; cm.scale.set(1.04, 1.22, 1.06); cap.add(cm);
-  add(cap, G.tor, 0x8fc7e8, [0, K.hr * 0.3, -K.hr * 0.1], [K.hr * 1.1, K.hr * 1.14, K.hr * 0.5], [PI / 2 - 0.5, 0, 0]);
-  add(R.hips, G.box, 0xa9d8ee, [0, K.T * 0.26, 0.2 * K.w + 0.04], [0.36 * K.w, K.T * 0.95, 0.015], [-0.06, 0, 0]);
-  add(R.hips, G.box, 0xa9d8ee, [0, K.T * 0.8, 0.165 * K.w], [0.2 * K.w, 0.2, 0.015], [-0.3, 0, 0]);
-  sign(R.hips, 'リーダー', { w: 0.14, h: 0.05, bg: '#e53935', fg: '#fff', p: [0.1, K.T * 0.82, 0.172 * K.w + 0.01], r: [-0.3, 0, 0] });
-  if (R.def.room) {   // ひみつの部屋は 立体の鼻・ゆれるイヤリングつき
-    const nm = new THREE.MeshLambertMaterial({ color: 0xe0a888 }); R.acc.noseMat = nm;
-    R.acc.nose = new THREE.Mesh(G.sph, nm); R.acc.nose.position.set(0, -K.hr * 0.1, K.hr * 0.97); R.acc.nose.scale.set(K.hr * 0.15, K.hr * 0.17, K.hr * 0.17); R.hc.add(R.acc.nose);
-    R.acc.dangle = [];
-    for (const s of [-1, 1]) { const e = grp(R.hc, s * K.hr * 1.03, -K.hr * 0.28, 0); add(e, G.tor, 0xf4c20d, [0, -K.hr * 0.16, 0], [K.hr * 0.13, K.hr * 0.13, K.hr * 0.13], [0, PI / 2, 0]); add(e, G.sph, 0xff5a8a, [0, -K.hr * 0.34, 0], K.hr * 0.05); R.acc.dangle.push(e); }
+/* 新ボス(強欲会長 ゼニマル)の服と小物。特別ステージでも使う(第7弾 2026-12-27) */
+const GOLD = 0xf4c20d;
+function zeniDress(R, K) {
+  const hr = K.hr, A = R.acc;
+  // テカテカのオールバック(うしろへ なでつけた黒髪+つやの線)
+  hairCap(R, 0x1a120c, 0.42 * PI, -0.66, 1.07);
+  add(R.hc, G.sph, 0x1a120c, [0, hr * 0.12, -hr * 0.55], [hr * 0.98, hr * 0.85, hr * 0.62]);
+  for (const s of [-1, 1]) add(R.hc, G.sph, 0x1a120c, [s * hr * 0.86, hr * 0.32, -hr * 0.12], [hr * 0.24, hr * 0.42, hr * 0.5]);   // 横の なでつけ
+  for (let i = 0; i < 5; i++) { const th = 0.3 + i * 0.26, r = hr * 1.16;   // つやの線(前から うしろへ)
+    for (const s of [-1, 1]) add(R.hc, G.sph, 0xfff2cc, [s * hr * 0.3, r * Math.cos(th) * 1.0, -r * Math.sin(th) + hr * 0.12], [hr * 0.045, hr * 0.018, hr * 0.2], [-th, s * -0.25, 0], { basic: 1, a: 0.5 }); }
+  const fall = grp(R.hc); A.hairFall = fall; fall.visible = false;   // 殴られると 前髪が ばらり
+  for (let i = 0; i < 4; i++) add(fall, G.cone, 0x1a120c, [(-0.3 + i * 0.2) * hr, hr * 0.72, hr * 0.72], [hr * 0.07, hr * 0.42, hr * 0.06], [0.5, 0, (i - 1.5) * 0.25 + PI]);
+  // ぶ厚い 赤っ鼻(立体)
+  const nm = new THREE.MeshLambertMaterial({ color: 0xe89a80 }); A.noseMat = nm;
+  A.nose = new THREE.Mesh(G.sph, nm); A.nose.position.set(0, -hr * 0.06, hr * 0.98); A.nose.scale.set(hr * 0.17, hr * 0.15, hr * 0.15); R.hc.add(A.nose);
+  // 色つきサングラス(すける・金ぶち)。ダウンのあと game.js が もとへ もどすので acc.cap という名前にしてある
+  const cap = grp(R.hc); A.cap = cap; R.capTilt = 0;
+  const sg = grp(cap); A.sg = sg; A.lensG = []; A.cracks = [];
+  for (const s of [-1, 1]) {
+    const L = grp(sg, s * hr * 0.4, hr * 0.21, hr * 0.94); L.rotation.y = s * 0.42;
+    A.lensG.push(add(L, G.sph, 0x2a0636, [0, -hr * 0.01, 0], [hr * 0.3, hr * 0.23, hr * 0.05], null, { a: 0.6 }));
+    add(L, G.tor, GOLD, [0, -hr * 0.01, 0], [hr * 0.31, hr * 0.24, hr * 0.25]);
+    add(L, G.sph, 0xffffff, [-hr * 0.1, hr * 0.08, hr * 0.03], [hr * 0.07, hr * 0.025, hr * 0.01], [0, 0, 0.5], { basic: 1, a: 0.6 });   // ひかり
+    for (let j = 0; j < 3; j++) { const c = add(L, G.box, 0xffffff, [hr * (0.02 + j * 0.03) * s, hr * (0.02 - j * 0.04), hr * 0.055], [hr * 0.26, hr * 0.012, hr * 0.005], [0, 0, s * (0.6 + j * 0.9)], { basic: 1 }); c.visible = false; A.cracks.push(c); }
   }
+  add(sg, G.cyl, GOLD, [0, hr * 0.25, hr * 1.02], [hr * 0.025, hr * 0.22, hr * 0.025], [0, 0, PI / 2]);
+  for (const s of [-1, 1]) add(sg, G.box, GOLD, [s * hr * 0.76, hr * 0.24, hr * 0.42], [hr * 0.035, hr * 0.045, hr * 0.8], [0, s * 0.18, 0]);
+  // 金のネックレス+ゆれるメダル
+  add(R.hips, G.tor, GOLD, [0, K.T - 0.01, 0.02], [0.13, 0.13, 0.13], [PI / 2 - 0.35, 0, 0], { glow: 0x3a2600 });
+  const md = grp(R.hips, 0, K.T - 0.02, 0.2); A.dangle = [md];
+  add(md, G.cyl, GOLD, [0, -0.1, 0.06], [0.055, 0.014, 0.055], [PI / 2 - 0.3, 0, 0]);
+  sign(md, '¥', { w: 0.06, h: 0.06, bg: '#f4c20d', fg: '#8a5a00', p: [0, -0.1, 0.07], r: [-0.3, 0, 0] });
+  // むらさきのスーツ: 金のえり・黒いシャツ・金のネクタイ・金ボタン・金のベルト
+  const zf = 0.16 * K.w * (1 + 0.2 * (R.def.belly || 0));
+  add(R.hips, G.box, 0x15101a, [0, K.T * 0.8, zf - 0.03], [0.15, 0.24, 0.02], [-0.42, 0, 0]);
+  add(R.hips, G.box, GOLD, [0, K.T * 0.74, zf - 0.005], [0.05, 0.27, 0.02], [-0.35, 0, 0]);
+  for (const s of [-1, 1]) add(R.hips, G.box, GOLD, [s * 0.095, K.T * 0.79, zf - 0.02], [0.045, 0.3, 0.02], [-0.42, 0, s * 0.32]);
+  const bz = 0.06 * (R.def.belly || 0) + 0.2 * K.w;
+  add(R.hips, G.sph, GOLD, [0, K.T * 0.4, bz - 0.01], 0.022); add(R.hips, G.sph, GOLD, [0, K.T * 0.2, bz - 0.005], 0.022);
+  add(R.hips, G.box, GOLD, [0, 0.1, 0.155 * K.w * 1.17 + 0.01], [0.11, 0.07, 0.02]);
+  for (const a of R.arms) add(a.el, G.tor, GOLD, [0, -0.3, 0], [0.04, 0.04, 0.05], [PI / 2, 0, 0]);   // 指輪
+  // 金の扇子(右手)
+  const fan = grp(R.arms[1].el, 0, -0.33, 0.03); A.fan = fan; fan.rotation.x = -PI / 2;
+  const fg = new THREE.CircleGeometry(0.2, 14, 0, PI); add(fan, fg, GOLD, [0, 0.0, 0], [1, 1, 1], [0, 0, PI], { ds: 1, glow: 0x3a2600 });
+  for (let i = 0; i <= 6; i++) { const a = PI + i / 6 * PI; add(fan, G.box, 0x8a5a00, [Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0.004], [0.006, 0.2, 0.004], [0, 0, a + PI / 2]); }
+  sign(fan, '金', { w: 0.1, h: 0.1, bg: '#f4c20d', fg: '#c62828', p: [0, -0.11, 0.008], r: [0, 0, 0] });
 }
-function bossDmg(R, lv, fx, say) { R.capTilt = lv * 0.1; R.acc.cap.rotation.z = R.capTilt; R.acc.cap.position.x = lv * R.hr * 0.05;
-  if (R.def.room) { const k = 1 + lv * 0.13, hr = R.hr; R.acc.nose.scale.set(hr * 0.15 * k, hr * 0.17 * k, hr * 0.17 * k); R.acc.noseMat.color.set(lv >= 3 ? 0xe86a6a : lv >= 1 ? 0xe89a88 : 0xe0a888); R.acc.cap.visible = lv < 5;
-    if (say && lv === 5 && fx) fx.burst('star', 10, [0, 1.7, 0.3]); if (lv === 1) return 'はなが まっか!'; if (lv === 5) return 'ぼうしが ふっとんだ!'; } return lv === 2 ? 'マスカラが 流れた!' : lv === 4 ? (R.def.room ? 'くちびる たらこ!' : 'マスクが ずり落ちた!') : lv === 3 ? '帽子が ゆがんだ!' : ''; }
-const BOSS_OUT = { top: 0xf5f9fa, leg: 0xf5f9fa, shoe: 0xffffff, belly: 0xf5f9fa, hand: 0xff8fb0, handR: 0.074, fore: 0xa9d8ee, boot: 1 };
+function zeniDmg(R, lv, fx, say) {
+  const hr = R.hr, A = R.acc;
+  A.cracks.forEach(function (c, i) { c.visible = lv >= (i < 3 ? 4 : 1); });
+  A.lensG[0].visible = lv < 5; A.lensG[1].visible = lv < 6;
+  A.sg.position.y = lv >= 5 ? -hr * 0.2 : lv >= 3 ? -hr * 0.1 : 0; A.sg.rotation.z = lv >= 5 ? 0.32 : lv >= 3 ? 0.14 : 0;
+  A.hairFall.visible = lv >= 4;
+  const k = 1 + lv * (R.def.room ? 0.13 : 0.07); A.nose.scale.set(hr * 0.17 * k, hr * 0.15 * k, hr * 0.15 * k); A.noseMat.color.set(lv >= 3 ? 0xe86a6a : lv >= 1 ? 0xe88a7a : 0xe89a80);
+  if (say && fx && lv === 3) { const v = new THREE.Vector3(); R.hc.getWorldPosition(v); fx.burst('coin', 4, [v.x, v.y - R.hr * 0.4, v.z + 0.1], true); }
+  return lv === 1 ? 'サングラスに ヒビ!' : lv === 3 ? '金歯が とんだ!' : lv === 4 ? 'オールバックが くずれた!' : lv === 5 ? 'サングラスが 割れた!' : lv === 6 ? 'サングラス こっぱみじん!!' : '';
+}
+const ZENI_OUT = { top: 0x5b1f8a, leg: 0x4a1872, shoe: 0xd4a017, belly: 0x5b1f8a, sleeve: 0x5b1f8a, fore: 0x5b1f8a };
+/* 顔の絵(見下した目・ちょびひげ・金歯・二重あご・テカテカのおでこ) */
+const ZENI_FACE = { skin: '#eab38c', eye: 'white', erx: 17, ery: 11, pupil: 5.5, iris: '#2a1a0a', lid: 0.5, slant: 0.35, look: [0, 5], brow: 0.45, browW: 10, browCol: '#1a120c', browY: 27,
+  mouth: 'zeni', smugMouth: 'laugh', smugEye: 'arc', bags: 1, noNose: 1, ex: 38, ey: 108, my: 184,
+  under: function (x, e, cx, ey) {
+    x.strokeStyle = 'rgba(120,60,40,.5)'; x.lineWidth = 3; x.lineCap = 'round';
+    x.beginPath(); x.arc(cx, ey + 80, 58, 0.22 * PI, 0.78 * PI); x.stroke();   // 二重あご
+    for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 30, ey + 40); x.quadraticCurveTo(cx + s * 50, ey + 62, cx + s * 44, ey + 90); x.stroke(); }   // ほうれい線
+    x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.ellipse(cx - 10, ey - 58, 34, 9, -0.1, 0, 7); x.fill(); },   // テカテカのおでこ
+  over: function (x, e, cx, ey, lv) {
+    const my = 184, open = e === 'smug' || e === 'hit' || e === 'cry' || e === 'angry';
+    x.fillStyle = '#1a120c'; for (const s of [-1, 1]) { x.beginPath(); const yy = open ? my - 26 : my - 18;   // ちょびひげ
+      x.moveTo(cx + s * 3, yy - 5); x.quadraticCurveTo(cx + s * 16, yy - 9, cx + s * 26, yy - 2); x.quadraticCurveTo(cx + s * 32, yy - 6, cx + s * 30, yy - 12); x.quadraticCurveTo(cx + s * 36, yy + 1, cx + s * 22, yy + 3); x.quadraticCurveTo(cx + s * 10, yy + 2, cx + s * 3, yy + 2); x.closePath(); x.fill(); }
+    if (e === 'smug') { x.fillStyle = '#9a6a00'; x.font = '900 26px sans-serif'; x.fillText('ガハハ', cx + 74, ey - 20); }
+    if (e === 'idle' && lv < 3) { x.fillStyle = '#fff'; x.save(); x.translate(cx + 34, my - 16); x.rotate(0.3); x.fillRect(-1.5, -8, 3, 16); x.fillRect(-8, -1.5, 16, 3); x.restore(); }   // 金歯のキラーン
+  } };
 
 /* ================= 10人 + ひみつの部屋 =================
    ai: quick = 体の動きの速さ / p = 殴られそうなとき よける確率 / react = 気づくまでの秒 / hold = よけている秒 / cd = 次によけられるまで
@@ -656,76 +716,64 @@ export const CHARS = [
       if (d > 0) { ov.y = Math.sin(d * PI) * 0.3; once(st, 'e', true, function () { fx.say('いまの、ネタに しよっと'); }); }
     } },
 
-  { id: 'boss', name: '工場の女帝 イヤミ田さん', crime: '嫌味・告げ口・シフトの勝手な書きかえ。', stage: 'kojo', chatty: 1, speed: 5, voice: 260, par: 120, full: 155, boss: 1, cheekCol: 0xfdfefe,
-    blurb: '【ボス】消える・はねる・しゃがむ。全部やる。目がいちばん嫌。', h: 0.9, w: 1.3, belly: 0.55, headS: 1.12, legW: 1.2, armW: 1.15,
-    out: BOSS_OUT,
-    face: { gentle: 1, skin: '#e9bf9e', eye: 'white', erx: 19, ery: 12, pupil: 5.2, iris: '#241208', lid: 0.46, slant: 0.95, look: [-4, 4], lidCol: '#9a6fa8', shadow: 'rgba(120,70,150,.5)', lash: 1, bags: 1,
-      brow: 1.15, browW: 3.5, browCol: '#3a2a2a', browY: 27, noMouth: 1, noNose: 1, smugEye: 'arc', ex: 38, ey: 110, masked: 1, capped: 1,
-      under: function (x, e, cx, ey, lv) {
-        const top = ey + 24 + (lv >= 4 ? 44 : lv >= 2 ? 6 : 0);
-        if (lv >= 4) { x.strokeStyle = 'rgba(110,55,35,.6)'; x.lineWidth = 3; x.beginPath(); x.arc(cx, ey + 30, 6, 0.1 * PI, 0.9 * PI); x.stroke();
-          x.fillStyle = '#c2185b'; x.beginPath(); x.moveTo(cx - 20, ey + 58); x.quadraticCurveTo(cx, ey + 40, cx + 20, ey + 58); x.quadraticCurveTo(cx, ey + 52, cx - 20, ey + 58); x.fill(); x.strokeStyle = '#7a0f3a'; x.lineWidth = 3; x.stroke(); }
-        x.save(); x.translate(cx, top); x.rotate(lv >= 2 ? 0.07 : 0); x.fillStyle = '#fdfefe'; x.fillRect(-256, 0, 512, 256);
-        x.strokeStyle = 'rgba(120,150,170,.45)'; x.lineWidth = 2.5; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(-100, 22 + i * 22); x.quadraticCurveTo(0, 30 + i * 22, 100, 22 + i * 22); x.stroke(); }
-        if (lv >= 3) { x.fillStyle = 'rgba(150,120,90,.35)'; x.beginPath(); x.ellipse(-30, 40, 18, 12, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(40, 70, 14, 9, 0, 0, 7); x.fill(); }
-        x.restore();
-        x.strokeStyle = 'rgba(110,55,45,.55)'; x.lineWidth = 2.5;
-        for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(cx + s * 62, ey - 4 + i * 5); x.lineTo(cx + s * 76, ey - 10 + i * 9); x.stroke(); }
-        x.beginPath(); x.moveTo(cx - 5, ey - 24); x.lineTo(cx - 3, ey - 8); x.moveTo(cx + 5, ey - 24); x.lineTo(cx + 3, ey - 8); x.stroke(); },
-      over: function (x, e, cx, ey, lv) { if (e === 'smug') { x.fillStyle = '#b388c8'; x.font = '900 22px sans-serif'; x.fillText('♪', cx + 72, ey - 22); }
-        if (lv >= 2) { x.strokeStyle = 'rgba(40,20,50,.7)'; x.lineWidth = 3; x.lineCap = 'round'; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 44, ey + 12); x.lineTo(cx + s * 47, ey + 22 + (lv >= 4 ? 30 : 0)); x.stroke(); } } } },
-    arms: [ARMS.hips, ARMS.hips],
-    ai: { quick: 30, p: 0.95, react: [0.012, 0.05], hold: 0.27, cd: 0.06, moves: ['step', 'duck', 'back', 'jump', 'warp'], stun: 0.05, home: -0.8, nag: 1,
+  /* 最大のボス(第7弾 2026-12-27 ノブさん「男の人で、すごく嫌な役」)。夜の高層ビル最上階の会長室 */
+  { id: 'boss', name: '強欲会長 ゼニマル', who: 'ゼニマル', crime: '社員はタダ働き。自分は金の風呂。', stage: 'kojo', chatty: 1, speed: 5, voice: 85, par: 140, full: 180, boss: 1,
+    blurb: '【最大のボス】札束をまいて消える・はねる・しゃがむ。全部やる。高笑いが いちばん嫌。', h: 0.98, w: 1.4, belly: 0.9, headS: 1.12, legW: 1.3, armW: 1.25, jig: 1.8,
+    out: ZENI_OUT, face: ZENI_FACE,
+    arms: [ARMS.hips, ARMS.offer],
+    ai: { quick: 32, p: 0.96, react: [0.012, 0.05], hold: 0.27, cd: 0.05, moves: ['step', 'duck', 'back', 'jump', 'warp'], stun: 0.05, home: -0.8, nag: 1,   // NOBU(quick 36)よりは おそい
       modes: [['weave', 3, 2.2, 3.4, { a: 0.4, f: 12, cz: 0.2 }], ['warp', 3, 2.2, 3.2, { every: [0.32, 0.55], spots: 1 }], ['hop', 2, 2, 3, { every: [0.02, 0.1], h: [0.5, 1.2] }],
         ['dash', 2, 1.8, 2.8, { every: [0.2, 0.38] }], ['duckwalk', 2, 1.6, 2.4, { f: 4.5 }], ['eight', 1, 2, 3, { f: 2.8 }], ['drunk', 1, 2, 3, { sp: 1.9 }], ['close', 2, 1.1, 1.4, {}], ['peek', 1, 2, 2.6, {}]] }, tough: 140,
-    lines: ['あんた、遅いねぇ', 'それで本気?', 'はい、やり直し', '聞こえなーい', '手ぇ止まってるよ', 'あら、まだいたの?', 'ゴミ出し めんどくさい', '夕飯 作るの めんどくさい', '雨ふってるから 洗濯できない', 'あたしだけ 何でこんなに 大変なの', 'ゴミの分別 めんどくさい', '健康診断で 引っかかった', 'お酒 飲みすぎると 怒られるのよ', 'スマホばっか見て 怒られた', '掃除しないと 怒られるのよ', 'タンスの角に 小指 ぶつけた', '鼻ほじってたら 隣にイケメンいた', '朝 起きるの めんどくさい', 'お皿洗い めんどくさい', '洗濯物 たたむの めんどくさい', '腰が いたいのよ', '肩こった', 'ダイエットは 明日から', '体重計 こわれてるわ', '特売に 間に合わなかった', 'レジ 一番おそい列 えらんだ', '電車 1本 のがした', '財布 わすれた', '傘 忘れた日に かぎって 雨', '録画 わすれた', '冷蔵庫に プリン ない', '化粧のり わるい', '白髪 ふえた', 'ストッキング 伝線した', '宅配 また 不在票', 'となりの家 うるさいのよ', '旦那の いびき うるさい', '息子が 返事しない', 'お風呂 洗うの めんどくさい', 'お弁当 作るの めんどくさい', '給料日まで あと10日', 'ポイントカード 忘れた', 'エアコン 寒すぎ', '虫 出た', '網戸 やぶれた', 'あたしは 20年やってんのよ', 'シフト、勝手に 変えといたから', 'ため息 つかないで くれる?'],
-    ouch: ['いたっ!', 'チクショー!', 'キィーーッ!', 'な、なによ!', '言いつけるわよ!', 'あたしを 誰だと思ってんの!', 'リーダーよ!?', 'ぼ、帽子が!', 'マスクが ずれる!', 'ちょっと!', '痛いじゃないの!', 'もう!なんなのよ!', '今日 ついてない!', '小指より 痛い!', '腰に ひびく!', 'シフト 好きにしていいから!', 'キャベツ あたしが 切るから!', '化粧 くずれる!', '健康診断より 痛い!', 'ぎゃふん!', 'あいたた!', 'やめなさいよ!', 'おぼえてなさい!', '店長に 言うわよ!', 'ムカつく〜!', 'もう いや!', 'ひどい!', 'あたしだけ 何でこんな目に!', 'ご飯 作らないわよ!', 'ゴミ出し あんたが やりなさい!', 'うっ…', 'ぐえっ!', 'あんたの せいで 肩こる!', 'チクショー、当たったわね!', '休憩 行ってきていいから!'],
-    bye: '…明日のシフト、代わってあげるわよ',
-    dress: bossDress, dmg: bossDmg,
+    lines: ['ガッハッハ!', 'きみ、時給 いくら?', 'おれの 時給は 100万だ', 'そのパンチ、いくらで 売ってる?', '庶民の パンチは 軽いねぇ', 'おれは ヒマも 金もある', '社員の 給料?気持ちで 払ってる', 'ボーナスは 笑顔で いいだろ', '残業代?やる気で 払え', 'この扇子、純金だぞ', 'ネクタイも 金だ', '歯も 金だ', '朝ごはんは 金ぱく ごはん', 'お風呂は 金の風呂', '金の風呂、ちょっと 冷たい', 'プールに 札束 うかべてる', 'エレベーターは おれ専用', '車は 7台。全部 金色', '駐車場、社員は 有料', '休みは 会長だけで いい', '社員旅行は おれ一人で 行った', 'おみやげは 自分に 買った', '会議は おれが しゃべる だけ', '「はい」以外は 聞こえない', '給料日?来月の 来月', 'コピー用紙は 裏も 使え', '電気は 会長室だけ つける', 'エアコンは おれの部屋 だけ', 'おれの 誕生日は 全員 出勤', 'プレゼントは 金で いいぞ', '寄付?しない', '割り勘?おれは 払わない', 'ガッハッハ、効かん 効かん', '金で 買えない ものは ない', 'きみの 会社、買っちゃおうかな', '財布は 持たない。秘書が 払う', 'ヘリで 通勤だ', '値段を 見て 買い物 したことない', 'お茶は 1杯 1万円の やつ', '金魚も 金色', 'ゴルフ、また 負けた。チクショー', '株が 下がった。チクショー', '寝坊した。社員の せいだ', 'ネコに 引っかかれた', 'シャンデリアに 頭 ぶつけた', '金歯に のりが ついた', '秘書が 休んだ。ゆるさん', 'ガッハッハ、もっと 来い'],
+    ouch: ['ぐはっ!', 'チクショー!', 'い、いくら ほしい!?', '金なら やる!', '金歯が!', 'サングラス 高いんだぞ!', '1億 払う!やめろ!', '扇子が!', '秘書!秘書ー!', 'ボーナス 出すから!', '残業代 払うから!', '訴えるぞ!', '弁護士 呼べ!', 'ヘリ 呼べ!', 'おれは 会長だぞ!?', 'ガッ…ハッ…ハ…', '笑ってる 場合じゃない!', '痛い!金で 治せ!', 'オールバックが!', 'ネクタイ 金だぞ!', '給料 上げる!ほんとに!', '社員旅行、みんなで 行こう!', 'う、うそだろ!?', 'ぐえっ!', 'へぶっ!', 'あいたっ!', '金の風呂 貸すから!', '有給 とって いいから!', '今の、いくら!?', '倍 払うから やめて!', 'まいった!払う 払う!', '金庫の 番号 教えるから!(うそ)', 'チクショー、当たった!', '高い 顔なんだぞ!', 'ひぃっ!'],
+    bye: '…今月の 給料、倍に しといてやる',
+    dress: zeniDress, dmg: zeniDmg,
+    warpFx: function (fx, x, z) { fx.burst('bill', 9, [x, 1.15, z], true); },   // 札束を ばらまいて 消える
+    hitFx: function (fx, w, o) { if (o.n % 4 === 0) fx.burst('coin', 2, [w.x, w.y, w.z], true); },
     downT: 3.6, down: function (R, k, fx, st) {
       const ov = R.ov, cap = R.acc.cap; ov.expr = 'dizzy';
-      const a = seg(k, 0, 0.4), b = seg(k, 0.4, 0.54), c = seg(k, 0.54, 0.8), d = seg(k, 0.8, 1);
-      once(st, 's', true, function () { fx.say('キィーーッ!!'); fx.text('ぐるぐるぐる'); fx.snd('pop'); });
-      const cu = k < 0.8 ? ease.out(seg(k, 0, 0.15)) : 1 - ease.io(d);
-      cap.position.set(0.5 * cu, 1.3 * cu + Math.sin(k * 20) * 0.05 * cu, -0.3 * cu); cap.rotation.set(k * 14 * cu, 0, k * 9 * cu);
-      if (b === 0) { ov.ry = ease.out(a) * PI * 12; ov.rz = Math.sin(k * 36) * 0.22 * a; ov.arms = 1; }
-      const inb = b > 0 ? (d > 0 ? 1 - ease.io(d) : ease.io(b)) : 0;
+      const a = seg(k, 0, 0.4), b = seg(k, 0.4, 0.54), c = seg(k, 0.54, 0.82), d = seg(k, 0.82, 1);
+      once(st, 's', true, function () { fx.say('ガッハッ…ハ…?'); fx.text('くるくるくる'); fx.snd('pop'); });
+      const cu = k < 0.82 ? ease.out(seg(k, 0, 0.15)) : 1 - ease.io(d);   // サングラスが 飛んでいく
+      cap.position.set(-0.5 * cu, 1.2 * cu + Math.sin(k * 20) * 0.05 * cu, 0.2 * cu); cap.rotation.set(k * 12 * cu, k * 5 * cu, 0);
+      if (b === 0) { ov.ry = ease.out(a) * PI * 10; ov.rz = Math.sin(k * 36) * 0.22 * a; ov.arms = 1; }
+      const inb = b > 0 ? (d > 0 ? 1 - ease.io(d) : ease.io(b)) : 0;   // うしろの金庫へ 頭から
       if (inb > 0) { ov.z = -1.72 * inb; ov.rx = -2.75 * inb; ov.c = 0.8; ov.y = 0.42 * Math.sin(Math.min(1, inb) * PI * 0.5) + (d > 0 ? Math.sin(d * PI) * 0.5 : 0); ov.arms = 1; }
-      once(st, 'a', k > 0.54, function () { fx.shake(2); fx.snd('thud'); fx.text('ズボッ!!'); fx.burst('leaf', 30, [0, 0.9, -1.7]); });
-      if (c > 0 && d === 0) { ov.kick = 1; once(st, 'b', c > 0.25, function () { fx.text('じたばた じたばた'); fx.say('だ、だれか出しなさいよ!'); }); }
-      once(st, 'e', d > 0.85, function () { fx.say('…今の、見なかったことにしなさい'); });
+      once(st, 'a', k > 0.54, function () { fx.shake(2); fx.snd('thud'); fx.text('ズボッ!!'); fx.burst('bill', 22, [0, 1.0, -2.25]); fx.burst('coin', 16, [0, 0.95, -2.25]); });
+      if (c > 0 && d === 0) { ov.kick = 1; const n = Math.floor(c * 4);
+        once(st, 'f' + n, n > 0, function () { fx.burst('bill', 9, [0, 1.05, -2.3]); fx.burst('coin', 6, [0, 0.95, -2.3]); fx.snd('pop'); });   // 札束が ふき出す
+        once(st, 'b', c > 0.25, function () { fx.text('じたばた じたばた'); fx.say('だ、だれか 出せ!金なら 払う!'); }); }
+      once(st, 'e', d > 0.85, function () { fx.say('…今のは 見なかったことに しろ'); });
     } },
 
-  /* ひみつの部屋: 画面いっぱいの顔。動かない。連打するだけ。全員を1回ずつダウンさせると入れる */
-  { id: 'room', room: 1, name: '殴りたい放題の部屋', crime: 'ぜんぶ。', stage: 'room', speed: 0, voice: 280, par: 380, full: 320, boss: 1, hires: 2, moreExpr: ['cry', 'angry', 'irk', 'hen'], bumpMax: 16,
-    blurb: '画面いっぱいの あの顔。連打するだけ!', h: 0.9, w: 1.3, belly: 0.55, headS: 1.12, legW: 1.2, armW: 1.15,
-    out: BOSS_OUT, dmgAt: [10, 30, 60, 100, 150, 210],
-    face: { gentle: 1, skin: '#e9bf9e', eye: 'white', erx: 21, ery: 13, pupil: 5, iris: '#241208', lid: 0.52, slant: 1.05, look: [0, 5], lidCol: '#8a5fa0', shadow: 'rgba(110,50,150,.6)', lash: 1, bags: 1, blood: 1,
-      brow: 1.35, browW: 4, browCol: '#3a2a2a', browY: 28, ex: 40, ey: 98, my: 172, noNose: 1, mouth: 'sneer', smugMouth: 'bero', lipCol: '#b0124a', vein: 1, capped: 1,
-      under: function (x, e, cx, ey) {
-        x.strokeStyle = 'rgba(110,55,45,.6)'; x.lineWidth = 2.5; x.lineCap = 'round';
-        for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(cx + s * 66, ey - 4 + i * 5); x.lineTo(cx + s * 82, ey - 10 + i * 9); x.stroke(); }
-          x.beginPath(); x.moveTo(cx + s * 18, ey + 34); x.quadraticCurveTo(cx + s * 36, ey + 52, cx + s * 32, ey + 84); x.stroke(); }
-        x.beginPath(); x.moveTo(cx - 6, ey - 26); x.lineTo(cx - 3, ey - 8); x.moveTo(cx + 6, ey - 26); x.lineTo(cx + 3, ey - 8); x.stroke();
-        x.fillStyle = '#fdfefe'; x.fillRect(0, 222, 512, 40); x.strokeStyle = 'rgba(120,150,170,.5)'; x.beginPath(); x.moveTo(cx - 90, 234); x.quadraticCurveTo(cx, 242, cx + 90, 234); x.stroke();
-        x.strokeStyle = '#dfe9ee'; x.lineWidth = 4; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 86, 226); x.lineTo(cx + s * 124, ey + 30); x.stroke(); } },
-      over: function (x, e, cx, ey, lv) { x.fillStyle = '#3a2414'; x.beginPath(); x.arc(cx - 34, ey + 84, 4.5, 0, 7); x.fill(); x.strokeStyle = '#3a2414'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx - 34, ey + 84); x.lineTo(cx - 42, ey + 74); x.stroke();
-        if (lv >= 2) { x.strokeStyle = 'rgba(40,20,50,.7)'; x.lineWidth = 3; x.lineCap = 'round'; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 46, ey + 13); x.lineTo(cx + s * 50, ey + 30 + lv * 6); x.stroke(); } } } },
-    arms: [ARMS.hips, ARMS.hips],
+  /* 特別ステージ: 夜の屋上ヘリポートで、画面いっぱいのゼニマルを殴り放題。動かない。どこをたたいても当たり。殴るたびに お金が ふき出す */
+  { id: 'room', room: 1, name: '特別ステージ ゼニマル殴り放題', who: 'ゼニマル', crime: 'ぜんぶ。', stage: 'room', speed: 0, voice: 95, par: 390, full: 330, boss: 1, hires: 2, moreExpr: ['cry', 'angry', 'irk', 'hen'], bumpMax: 16,
+    card: { nm: '★ 特別ステージ ★', kt: '夜の屋上ヘリポート。画面いっぱいの ゼニマル会長を 殴り放題!殴るたびに お金が ふき出す。' }, ready: '★ 特別ステージ ★', foe: '特別ステージ', boxKt: 'この3人を ダウンさせた人だけが 行ける、特別ステージ だよ',
+    fakeSay: 'いくぞ〜…', fakeBig: 'いまの、\nビビっただろ?',
+    blurb: '画面いっぱいの ゼニマル。連打するだけ!', h: 0.98, w: 1.55, belly: 1.1, headS: 1.12, legW: 1.35, armW: 1.3,
+    out: ZENI_OUT, face: Object.assign({}, ZENI_FACE, { erx: 19, ery: 12, lid: 0.55, slant: 0.45, brow: 0.6, vein: 1 }),
+    arms: [ARMS.hips, ARMS.offer],
     ai: { quick: 5, p: 0, react: [1, 1], hold: 0.3, cd: 1, moves: [], stun: 0.3, home: 0, modes: [['stand', 1, 99, 99, { sway: 0, bob: 0 }]] }, tough: 1e9,
-    lines: ['殴れるもんなら 殴ってみなさいよ', 'あんたに そんな度胸あるの?', 'ふん、どうせ口だけでしょ', 'あたしは悪くないわよ'],
-    ouch: ['ごめんなさい!', 'もうしません!', '許してください〜!', 'シフト、代わりますぅ!', 'おやつ あげるから!', 'キャベツの千切り、全部やります!', 'いい子になりますぅ', 'ママに言わないで!', '嫌味は 1日1回にします!', 'ゆるしてぴょん', 'はんせいしてまーす', 'あやまるから!ほんとに!', 'もう 目つき悪くしません!', 'やさしいリーダーになります!', 'ひぃ〜ん', 'ごめんちゃい',
-      'お茶 いれますから!', '肩 もみますから!', 'もう告げ口しません!', 'ゆるして にゃん', '休憩 ながめにどうぞ!', 'あたしが わるうございました!', 'えーん えーん', 'おこらないでぇ'],
+    lines: ['殴れるもんなら 殴ってみろ', 'きみに そんな度胸 あるのか?', 'ふん、どうせ 口だけだろ', 'おれは 悪くない'],
+    ouch: ['ごめんなさい!', 'もうしません!', 'お給料 払いますぅ!', 'ボーナス 出しますぅ!'],
     moods: {   // 気分ごとのセリフ(game.js が 2〜3秒ごとに気分を変える)
-      nasty: ['あんた、手が遅いのよ', 'そのパンチ、蚊?', 'へたくそねぇ', 'あたしの方が 強いわよ', 'ひまなの?', 'もっと 腰いれなさいよ', '見てらんないわ', 'はい、やり直し', 'それで 全力?', 'あくびが 出るわ', '最近の人は これだから', '手だけ 動かして 頭は?'],
-      sorry: ['ごめんなさい!', 'もうしません!', '許してください〜!', 'シフト、代わりますぅ!', 'おやつ あげるから!', 'キャベツの千切り、全部やります!', 'いい子に なりますぅ', 'ママに 言わないで!', '嫌味は 1日1回にします!', 'ゆるして ぴょん', 'ごめんちゃい', 'お茶 いれますから!', '肩 もみますから!', 'もう 告げ口しません!', 'ゆるして にゃん', 'あたしが わるうございました!', 'やさしいリーダーに なります!'],
-      lie: ['ぜんぜん 痛くないわよ', 'はんせいしました。うそです', 'もう嫌味は 言いません(言う)', 'いまのは わざと 当たったの', 'ないてないわよ!', 'あたし 本当は やさしいのよ?', '明日から 変わります(変わらない)', 'きいてないわ〜', 'たんこぶ?これは 髪型よ', 'あたし 20歳よ?', '当たってないわよ、いまの', 'ぜんぶ 計算どおりよ'],
-      provoke: ['べろべろばー', 'くやしかったら もっと殴りな', 'ほれほれ、こっちよ', 'あっかんべー', 'はい ざんねーん', 'ぷぷぷ', 'ここよ、ここ!', 'ねぇ いま どんな気持ち?', 'へなちょこパンチ〜', 'おにさん こちら', 'もう つかれたの?', 'よわ〜い'],
-      angry: ['キィーーッ!', 'おぼえてなさいよ!', '店長に 言うわよ!', 'いいかげんに しなさい!', 'ゆるさないからね!', 'シフト へらすわよ!', 'あたしを 誰だと思ってんの!', 'リーダーよ!?'],
-      irk: ['チッ', 'あーもう!', 'イライラするわね', 'うるさいわね', 'しつこい!', 'まだやるの?', 'はぁ〜(ため息)', 'ほんと しつこいわね', 'チクショー', 'ゴミ出し めんどくさい', '夕飯 作るの めんどくさい', 'タンスの角に 小指 ぶつけた', '洗濯 できないじゃない', 'あたしだけ 何でこんなに 大変なの'],
-      cry: ['えーん えーん', 'ひぃ〜ん', 'うわぁぁん', 'ママぁ〜', 'いたいよぉ', 'ぐすん…', 'おうちに かえる〜', 'もう やだぁ'],
-      fake: ['いまの、ビビったでしょ?', 'やーい、ビビった ビビった', '殴ると思った?ざんねーん', '目 つぶったでしょ、いま', 'うふふ、こわかった?', 'ほら、スマホ 落としそうだった']
+      nasty: ['きみ、手が 遅いね', 'そのパンチ、1円の 価値も ない', '庶民の パンチは 軽いねぇ', 'ガッハッハ、くすぐったい', 'ヒマなのか?', 'もっと 腰を 入れたまえ', '見てられんな', 'はい、やり直し', 'それで 全力?', 'あくびが 出る', '時給 いくら?', 'おれの 顔は 高いぞ'],
+      sorry: ['ごめんなさい!', 'もうしません!', 'お給料 払いますぅ!', 'ボーナス 出しますぅ!', '残業代 全部 払います!', '有給 とってください!', 'ゆるして ゼニ〜', '金の風呂、みんなで どうぞ!', 'おやつ 経費で 買います!', '社員旅行 みんなで 行きます!', 'ごめんちゃい', 'お茶 いれますから!', '肩 もみますから!', 'もう いばりません!', 'エアコン 全部の部屋に!', 'わたくしが わるうございました!', 'やさしい 会長に なります!'],
+      lie: ['ぜんぜん 痛くない', 'はんせいしました。うそです', '給料 上げます(上げない)', 'いまのは わざと 当たった', '泣いてない!これは 汗だ', 'おれ 本当は やさしいんだぞ?', '明日から 変わります(変わらない)', '効いてな〜い', 'たんこぶ?これは 純金だ', 'おれ 20歳だぞ?', '当たってないぞ、いまの', '全部 計算どおりだ'],
+      provoke: ['べろべろばー', 'くやしかったら もっと 殴ってみな', 'ほれほれ、こっちだ', 'あっかんべー', 'はい ざんねーん', 'ガッハッハ!', 'ここだ、ここ!', 'ねぇ いま どんな 気持ち?', 'へなちょこパンチ〜', 'おにさん こちら', 'もう つかれたのか?', 'よわ〜い'],
+      angry: ['ぬおおおっ!', 'おぼえてろよ!', '訴えるぞ!', 'いいかげんに しろ!', 'ゆるさんからな!', '給料 へらすぞ!', 'おれを 誰だと 思ってる!', '会長だぞ!?'],
+      irk: ['チッ', 'あーもう!', 'イライラする', 'うるさいな', 'しつこい!', 'まだ やるのか?', 'はぁ〜(ため息)', '金 やるから 帰ってくれ', 'チクショー', '株が 下がった', 'ゴルフ、また 負けた', 'シャンデリアに 頭 ぶつけた', 'ヘリが 遅れた', '金の風呂、ぬるかった'],
+      cry: ['えーん えーん', 'ひぃ〜ん', 'うわぁぁん', 'ママぁ〜', 'いたいよぉ', 'ぐすん…', 'お金 あげるから 帰して〜', 'もう やだぁ'],
+      fake: ['いまの、ビビっただろ?', 'やーい、ビビった ビビった', '殴ると 思った?ざんねーん', '目 つぶっただろ、いま', 'ガッハッハ、こわかった?', 'ほら、スマホ 落としそうだった']
     },
-    bye: '…もう嫌味は言いません(たぶん)',
-    dress: bossDress, dmg: bossDmg, downT: 1, down: function () {} }
+    bye: '…給料、ちゃんと 払います(たぶん)',
+    dress: zeniDress, dmg: zeniDmg,
+    hitFx: function (fx, w, o) {   // 殴るたびに 金貨と札束が 飛び散る。最後の数秒は 空から ふってくる
+      fx.burst('coin', o.n % 2 ? 2 : 3, [w.x, w.y, w.z], true); if (o.n % 2 === 0) fx.burst('bill', 1, [w.x, w.y, w.z], true);
+      if (o.combo && o.combo % 25 === 0) fx.rain('bill', 22);
+      if (o.time < 5 && o.n % 3 === 0) fx.rain(o.n % 2 ? 'bill' : 'coin', 5);
+    },
+    finFx: function (fx) { fx.rain('bill', 46); fx.rain('coin', 26); },   // 1分の終わりは 紙ふぶきのように お札が舞う
+    downT: 1, down: function () {} }
 ];
+
