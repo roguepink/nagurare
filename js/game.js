@@ -802,7 +802,8 @@ function main() {
       S.T += dt;
       if (S.state === 'ready') { S.readyT += rdt; if (S.readyT > 0.8 && !S.readyGo) { S.readyGo = 1; const rt = $('readyTxt'); rt.textContent = S.room ? 'なぐれ〜!' : 'FIGHT!'; rt.classList.remove('go'); void rt.offsetWidth; rt.classList.add('go'); SFX.bell(1); } if (S.readyT > 1.25) { S.state = 'play'; show('ready', false); if (S.plays === 0 && !AUTO) { $('hint').textContent = S.room ? 'どこでもいいから 連打!' : '相手をタップして殴れ!'; show('hint', true); setTimeout(function () { show('hint', false); }, 2600); } if (/down/.test(HASH)) { S.gauge = 9999; startDown(); } if (/[#&]sp/.test(HASH)) startSpecial(); if (/[#&]fk/.test(HASH)) S.fakeT = 0.6; } }
       if (S.state === 'play') {
-        const pt = S.time; if (!S.sp) S.time -= rdt; if (S.room && !S.fake) S.fakeT -= rdt;   // 殴るふりは 本物の時計で数える(1分のどこかで 必ず1回) S.comboT -= dt; S.lastHit += dt; S.spCD -= rdt;
+        const pt = S.time; if (!S.sp) S.time -= rdt; if (S.room && !S.fake) S.fakeT -= rdt;   // 殴るふりは 本物の時計で数える(1分のどこかで 必ず1回)
+        S.comboT -= dt; S.lastHit += dt; S.spCD -= rdt;   // 2026-12-28 直し: 前はコメントの中に入っていて動いていなかった
         if (S.comboT <= 0 && S.combo) { S.combo = 0; $('combo').className = 'stroke'; }
         if (S.lastHit > 2 && S.gauge > 0 && S.ai.mode !== 'down') S.gauge = Math.max(0, S.gauge - 14 * dt);
         if (S.time <= 5 && Math.ceil(S.time) !== Math.ceil(pt) && S.time > 0) SFX.beep(false);

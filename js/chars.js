@@ -769,11 +769,11 @@ export const CHARS = [
     bye: '…給料、ちゃんと 払います(たぶん)',
     dress: zeniDress, dmg: zeniDmg,
     hitFx: function (fx, w, o) {   // 殴るたびに 金貨と札束が 飛び散る。最後の数秒は 空から ふってくる
-      fx.burst('coin', o.n % 2 ? 2 : 3, [w.x, w.y, w.z], true); if (o.n % 2 === 0) fx.burst('bill', 1, [w.x, w.y, w.z], true);
-      if (o.combo && o.combo % 25 === 0) fx.rain('bill', 22);
-      if (o.time < 5 && o.n % 3 === 0) fx.rain(o.n % 2 ? 'bill' : 'coin', 5);
+      fx.burst('coin', o.n % 2 ? 1 : 2, [w.x, w.y, w.z], true); if (o.n % 4 === 0) fx.burst('bill', 1, [w.x, w.y, w.z], true);   // 12-28 ノブさん「少し減らして」
+      if (o.combo && o.combo % 25 === 0) fx.rain('bill', 12);
+      if (o.time < 5 && o.n % 5 === 0) fx.rain(o.n % 2 ? 'bill' : 'coin', 3);
     },
-    finFx: function (fx) { fx.rain('bill', 46); fx.rain('coin', 26); },   // 1分の終わりは 紙ふぶきのように お札が舞う
+    finFx: function (fx) { fx.rain('bill', 30); fx.rain('coin', 16); },   // 1分の終わりは 紙ふぶきのように お札が舞う
     downT: 1, down: function () {} }
 ];
 
