@@ -1,5 +1,5 @@
 /* 殴られ屋 — ゲーム本体(画面の流れ・殴る・動き回る・よける・ダウン・顔のはれ・必殺・ひみつの部屋) */
-import { THREE, G, add, grp, canvasTex, dispose, clamp, lerp, ease } from './kit.js';
+import { THREE, G, add, grp, canvasTex, dispose, clamp, lerp, ease, polish, LOOK, QUAL, matNS, softTex } from './kit.js';
 import { CHARS, buildChar, disposeChar, setDamage, animSwell, setBumps, setSwell, BUMP_MAX } from './chars.js';
 import { buildStage } from './stages.js';
 import { SFX } from './sfx.js';
@@ -27,14 +27,23 @@ function main() {
   catch (e) { fail(); return; }
   if (!renderer.getContext()) { fail(); return; }
   canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); });
+  /* 色の整え(明るい所が白く とばないように・第7弾)。重さは ほぼ変わらない */
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.06;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 90);
+  const camAim = camera.clone();   // 当たりの判定用: 画面が寄る・かたむく前のカメラ(見た目の演出で 当たりやすさを変えない)
   scene.add(camera);
   const hemi = new THREE.HemisphereLight(0xffffff, 0x666666, 1.2), sun = new THREE.DirectionalLight(0xffffff, 1.3);
   scene.add(hemi); scene.add(sun);
-  const shadow = new THREE.Mesh(G.circ, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
-  shadow.rotation.x = -PI / 2; scene.add(shadow);
+  /* 第7弾: 背景ごとの色の明かり(横から)・殴った瞬間に ぱっと光る所。本物の明かりは増やさず、キャラの材質の中で足す(kit.js の LOOK) */
+  const fillPos = new THREE.Vector3(-3, 1.5, 1), hitPos = new THREE.Vector3(), _fc = new THREE.Color();
+  /* 足もとの影: ふちが ふんわり消える丸(重い影の計算はしない) */
+  const shadowTex = canvasTex(128, 128, function (x, w, h) { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(0.45, 'rgba(0,0,0,.42)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+  const shadow = new THREE.Mesh(G.plane, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+  shadow.rotation.x = -PI / 2; shadow.renderOrder = 1; scene.add(shadow);
+  const shadow2 = new THREE.Mesh(G.plane, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.7, depthWrite: false }));   // 足の真下の こい影
+  shadow2.rotation.x = -PI / 2; shadow2.renderOrder = 1; scene.add(shadow2);
 
   let W = 1, H = 1, ASP = 0.5, TANH = 0.577, HXPAD = 0.2, LOOKY = 1.17, baseFov = 60, BND = { zMin: -2, xMax: 1 };
   const camBase = new THREE.Vector3(0, 1.42, 2.9), camKick = { x: 0, vx: 0 };
@@ -43,7 +52,7 @@ function main() {
 
   /* ---------- 状態 ---------- */
   const S = { state: 'select', ci: -1, R: null, stage: null, stageId: '', ai: null, room: false, time: CFG.TIME, hits: 0, combo: 0, comboT: 0, maxCombo: 0, downs: 0, gauge: 0, lastHit: 9,
-    hitstop: 0, slow: 0, shake: 0, fovKick: 0, flash: 0, T: 0, readyT: 0, finT: 0, prev: '', plays: 0, headScr: [0, 0, 40], sayT: 0, bub: [0, 0], autoT: 0, heads: 0, bodies: 0,
+    hitstop: 0, slow: 0, shake: 0, fovKick: 0, flash: 0, hitL: 0, push: 0, roll: 0, T: 0, readyT: 0, finT: 0, prev: '', plays: 0, headScr: [0, 0, 40], sayT: 0, bub: [0, 0], autoT: 0, heads: 0, bodies: 0,
     cmtN: 12, sp: null, spCD: 0, spCount: 0, towerAt: 0, pend: -1 };
   let best = {}, cleared = {}, warned = false;
   try { best = JSON.parse(localStorage.getItem(CFG.BEST_KEY) || '{}') || {}; cleared = JSON.parse(localStorage.getItem(CFG.CLEAR_KEY) || '{}') || {}; warned = localStorage.getItem(CFG.WARN_KEY) === '1'; } catch (e) {}
@@ -116,7 +125,38 @@ function main() {
   }
   const impacts = [];
   for (let i = 0; i < 6; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: PT.impact, transparent: true, depthTest: false, depthWrite: false })); sp.visible = false; sp.renderOrder = 9; scene.add(sp); impacts.push({ sp: sp, t: 1, big: 1 }); }
-  function impactFx(v, big, gold) { let m = impacts[0]; for (let i = 1; i < impacts.length; i++) if (impacts[i].t > m.t) m = impacts[i]; m.t = 0; m.big = big; m.sp.material.map = gold ? PT.gold : PT.impact; m.sp.position.copy(v); m.sp.material.rotation = Math.random() * 6; m.sp.visible = true; }
+  function impactFx(v, big, gold) { let m = impacts[0]; for (let i = 1; i < impacts.length; i++) if (impacts[i].t > m.t) m = impacts[i]; m.t = 0; m.big = big; m.sp.material.map = gold ? PT.gold : PT.impact; m.sp.position.copy(v); m.sp.material.rotation = Math.random() * 6; m.sp.visible = true; shock(v, big, gold); }
+  /* 第7弾: 殴った瞬間の 光(ぱっと広がる光・衝撃の輪・火花)。どれも 板1枚の絵なので軽い */
+  const fxs = [];
+  for (let i = 0; i < 10; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex('ring'), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sp.visible = false; sp.renderOrder = 8; scene.add(sp); fxs.push({ sp: sp, t: 1, dur: 0.2, s0: 0.1, s1: 1, a: 1, wait: 0 }); }
+  function fxOne(tex, v, col, s0, s1, dur, a, wait) { let m = fxs[0]; for (let i = 1; i < fxs.length; i++) if (fxs[i].t > m.t) m = fxs[i];
+    m.t = 0; m.dur = dur; m.s0 = s0; m.s1 = s1; m.a = a; m.wait = wait || 0; m.sp.material.map = softTex(tex); m.sp.material.color.set(col); m.sp.position.copy(v); m.sp.visible = false; m.sp.material.rotation = Math.random() * 6; }
+  const sparks = [];
+  for (let i = 0; i < 40; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex('streak'), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sp.visible = false; sp.renderOrder = 8; scene.add(sp); sparks.push({ sp: sp, life: 0, max: 1, v: new THREE.Vector3(), len: 0.2 }); }
+  function sparkFx(v, n, col, spd, len) {
+    if (QUAL.lvl >= 2) n = Math.ceil(n / 2);
+    for (let k = 0; k < n; k++) { let p = null; for (let i = 0; i < sparks.length; i++) if (sparks[i].life <= 0) { p = sparks[i]; break; } if (!p) return;
+      const a = Math.random() * PI * 2, sp = spd * (0.55 + Math.random() * 0.7);
+      p.v.set(Math.cos(a) * sp, Math.sin(a) * sp, (Math.random() - 0.3) * sp * 0.4); p.sp.position.copy(v); p.sp.material.rotation = a; p.sp.material.color.set(col);
+      p.life = p.max = 0.16 + Math.random() * 0.14; p.len = len * (0.7 + Math.random() * 0.6); p.sp.visible = true; }
+  }
+  function shock(v, big, gold) {
+    const k = clamp(big, 0.15, 4);
+    fxOne('glow', v, gold ? 0xffc23a : 0xfff0c8, 0.2 * k, 0.55 * k, 0.12, 0.75);
+    fxOne('ring', v, gold ? 0xffb21a : 0xffffff, 0.12 * k, 0.85 * k, 0.22, 0.85);
+    if (gold) { fxOne('ring', v, 0xff6a2a, 0.2 * k, 1.5 * k, 0.32, 0.7, 0.05); fxOne('glow', v, 0xff9a3a, 0.5 * k, 1.6 * k, 0.3, 0.5, 0.02); }
+    sparkFx(v, gold ? 14 : big > 1.2 ? 8 : 5, gold ? 0xffd25a : 0xfff4d0, (gold ? 5.5 : 3.8) * Math.min(1.4, k), (gold ? 0.3 : 0.2) * Math.min(1.5, k));
+  }
+  function updateFx(rdt, dt) {
+    for (let i = 0; i < fxs.length; i++) { const m = fxs[i]; if (m.t >= 1) continue;
+      if (m.wait > 0) { m.wait -= rdt; continue; }
+      m.t += rdt / m.dur; if (m.t >= 1) { m.sp.visible = false; continue; }
+      m.sp.visible = true; const e = ease.out3(m.t); m.sp.scale.setScalar(lerp(m.s0, m.s1, e)); m.sp.material.opacity = m.a * (1 - m.t) * (1 - m.t * 0.3); }
+    for (let i = 0; i < sparks.length; i++) { const p = sparks[i]; if (p.life <= 0) continue;
+      p.life -= rdt; if (p.life <= 0) { p.sp.visible = false; continue; }
+      p.sp.position.addScaledVector(p.v, rdt); p.v.multiplyScalar(Math.exp(-7 * rdt)); const k = p.life / p.max;
+      p.sp.scale.set(p.len * (0.4 + 0.6 * k), p.len * 0.16, 1); p.sp.material.opacity = Math.min(1, k * 1.8); }
+  }
   // 頭のまわりを回る星(ふらふらのとき。頭のうしろも通る = 立体)
   const orbit = [];
   for (let i = 0; i < 5; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: PT.star, transparent: true, depthWrite: false })); sp.visible = false; scene.add(sp); orbit.push(sp); }
@@ -130,7 +170,7 @@ function main() {
     d.addEventListener('animationend', function () { if (d.parentNode) d.parentNode.removeChild(d); });
     pops.appendChild(d);
   }
-  const bigEl = $('big'), bubble = $('bubble'), sukiEl = $('suki'), spEl = $('sp'), linesEl = $('lines');
+  const flashEl = $('flash'), bigEl = $('big'), bubble = $('bubble'), sukiEl = $('suki'), spEl = $('sp'), linesEl = $('lines');
   function big(text, cls) { bigEl.className = 'stroke'; bigEl.textContent = text; void bigEl.offsetWidth; bigEl.className = 'stroke go ' + (cls || ''); }
   /* ふきだし。顔にかぶらない所に出す(ふだんは下。顔が下に来たら上へよける)。だれのセリフか 名前の札つき */
   function placeBubble() {
@@ -164,17 +204,21 @@ function main() {
   function nextLine(kind) { const A = S.ai, d = S.R.def; if (!A.bag[kind] || !A.bag[kind].length) A.bag[kind] = shuffled(d[kind]); return A.bag[kind].pop(); }
 
   /* ---------- グローブ(画面の下から飛び出す自分の手) ---------- */
-  const gl = [], gloveMat = new THREE.MeshLambertMaterial({ color: 0xe21f26 }), gloveMat2 = new THREE.MeshLambertMaterial({ color: 0xc5161d });
+  /* 第7弾: グローブは 光る革(つや・映りこみ・ふちの光)。飛ぶときは うしろに 残像 */
+  const gl = [], gloveMat = polish(new THREE.MeshLambertMaterial({ color: 0xe21f26 }), 0.5, 34, 0.3, 0.14), gloveMat2 = polish(new THREE.MeshLambertMaterial({ color: 0xc5161d }), 0.4, 30, 0.3, 0.1);
+  const cuffMat = polish(new THREE.MeshLambertMaterial({ color: 0xffffff }), 0.15, 20, 0.2, 0.03), armMat = polish(new THREE.MeshLambertMaterial({ color: 0xf0c29a }), 0.1, 14, 0.2);
+  const ghostMat = new THREE.MeshBasicMaterial({ color: 0xff5a2a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   for (const s of [-1, 1]) {
     const g = grp(camera);
     add(g, G.sph, gloveMat, [0, 0, 0], [0.078, 0.088, 0.1]);
     add(g, G.sph, gloveMat2, [-s * 0.066, -0.015, -0.02], [0.036, 0.048, 0.06]);
-    add(g, G.sph, 0xff8a8a, [s * 0.025, 0.05, -0.06], [0.03, 0.02, 0.04]);
-    add(g, G.cyl, 0xffffff, [0, 0, 0.11], [0.062, 0.08, 0.062], [PI / 2, 0, 0]);
+    add(g, G.sph, gloveMat, [0, 0.045, -0.035], [0.064, 0.05, 0.06]);   // こぶしの山(立体感)
+    add(g, G.cyl, cuffMat, [0, 0, 0.11], [0.062, 0.08, 0.062], [PI / 2, 0, 0]);
     add(g, G.cyl, gloveMat, [0, 0, 0.17], [0.058, 0.04, 0.058], [PI / 2, 0, 0]);
-    add(g, G.cyl, 0xf0c29a, [0, 0, 4.2], [0.034, 8, 0.04], [PI / 2, 0, 0]);
+    add(g, G.cyl, armMat, [0, 0, 4.2], [0.034, 8, 0.04], [PI / 2, 0, 0]);
     g.traverse(function (m) { if (m.isMesh) m.frustumCulled = false; });
-    gl.push({ g: g, s: s, t: -1, done: true, sx: 0, sy: 0, tgt: new THREE.Vector3(), world: new THREE.Vector3(), pos: new THREE.Vector3(), far: 1 });
+    const ghosts = [0, 1].map(function () { const m = add(camera, G.sph, ghostMat, [0, 0, 0], 1); m.visible = false; m.frustumCulled = false; m.renderOrder = 6; return m; });
+    gl.push({ g: g, s: s, t: -1, done: true, sx: 0, sy: 0, tgt: new THREE.Vector3(), world: new THREE.Vector3(), pos: new THREE.Vector3(), far: 1, ghosts: ghosts });
   }
   const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, -1);
   function updateGloves(dt) {
@@ -190,9 +234,14 @@ function main() {
       g.g.position.copy(g.pos);
       _v2.copy(g.pos).sub(shoulder[i]).normalize(); _q.setFromUnitVectors(FWD, _v2); g.g.quaternion.copy(_q);
       g.g.scale.setScalar(lerp(restScale, hitScale * g.far, f));
+      // 残像: 飛んでいく間だけ、少し前の位置に うすい光の玉
+      const out = g.t >= 0 && g.t < CFG.T_OUT && QUAL.lvl < 3;
+      for (let j = 0; j < 2; j++) { const m = g.ghosts[j], fj = f - 0.2 * (j + 1); m.visible = out && fj > 0.02;
+        if (!m.visible) continue; _v.copy(restPos[i]).lerp(g.tgt, fj); m.position.copy(_v); m.quaternion.copy(g.g.quaternion); const sc = lerp(restScale, hitScale * g.far, fj) * (1.05 + j * 0.12); m.scale.set(0.082 * sc, 0.092 * sc, 0.13 * sc); }
+      ghostMat.opacity = 0.32;
     }
   }
-  function toScreen(v) { _p.copy(v).project(camera); return [(_p.x * 0.5 + 0.5) * W, (-_p.y * 0.5 + 0.5) * H]; }
+  function toScreen(v) { _p.copy(v).project(camAim); return [(_p.x * 0.5 + 0.5) * W, (-_p.y * 0.5 + 0.5) * H]; }
   function scrR(v, r) { const a = toScreen(v); _v2.copy(v); _v2.x += r; const b = toScreen(_v2); return [a[0], a[1], Math.abs(b[0] - a[0])]; }
 
   /* 当たる場所(顔・胸・腹)を画面の上の丸で返す */
@@ -207,8 +256,8 @@ function main() {
   }
   function launch(i, sx, sy, pz) {
     const g = gl[i];
-    _p.set(sx / W * 2 - 1, -(sy / H * 2 - 1), 0.5).unproject(camera);
-    camera.getWorldPosition(_v); _p.sub(_v).normalize();
+    _p.set(sx / W * 2 - 1, -(sy / H * 2 - 1), 0.5).unproject(camAim);
+    camAim.getWorldPosition(_v); _p.sub(_v).normalize();
     const k = (pz - _v.z) / _p.z;
     g.world.copy(_v).addScaledVector(_p, k);
     g.tgt.copy(g.world); camera.worldToLocal(g.tgt);
@@ -272,6 +321,10 @@ function main() {
     } else { R.bs.vx += 5.5; R.hs.vx += 4; R.hs.vy += -dx * 3; }
     R.bs.vz -= head ? 1.6 : 2.4; R.wob = Math.min(2, R.wob + (head ? 0.5 : 1));
     impactFx(g.world, (head ? 1.5 : 1) * (crit ? 1.7 : 1) * (S.room ? 0.2 : g.far), special || crit);
+    // 第7弾: 当たった所が ぱっと明るくなる・画面が ぐっと寄る・会心は 少しかたむく+あたたかい光
+    hitPos.copy(g.world); hitPos.z += S.room ? 0.12 : 0.3; _fc.set(special || crit ? 0xffc040 : 0xfff0d0); LOOK.hitC.value.set(_fc.r, _fc.g, _fc.b); S.hitL = Math.max(S.hitL, crit ? 1 : head ? 0.6 : 0.32);
+    S.push = Math.min(1.6, S.push + (crit ? 1 : head ? 0.32 : 0.14)); if (crit) S.roll = (g.sx < W / 2 ? 1 : -1) * 0.05;
+    if (crit || special) { flashEl.className = 'crit'; flashEl.style.setProperty('--fx', (g.sx / W * 100).toFixed(1) + '%'); flashEl.style.setProperty('--fy', (g.sy / H * 100).toFixed(1) + '%'); } else if (head) flashEl.className = '';
     burst(head ? 'sweat' : 'star', head ? 4 : 2, [g.world.x, g.world.y, g.world.z], true);
     if (crit) { burst('tooth', 2, [g.world.x, g.world.y, g.world.z], true); burst('star', 6, [g.world.x, g.world.y, g.world.z], true); pop(pick(WORDS.crit), 'crit', g.sx, g.sy - 46); SFX.combo(8); }
     if (d.hitFx) d.hitFx(FX, g.world, { n: S.hits, combo: S.combo, time: S.time, room: S.room });   // 新ボス(第7弾): 殴るたびに お金が飛ぶ
@@ -291,7 +344,7 @@ function main() {
     const hEl = $('hits'); hEl.firstChild.nodeValue = String(S.hits); hEl.classList.remove('bump'); void hEl.offsetWidth; hEl.classList.add('bump');
     const cEl = $('combo');
     if (S.combo >= 3) { cEl.innerHTML = '<b>' + S.combo + '</b><span>コンボ</span>'; cEl.className = 'stroke on c' + Math.min(4, Math.floor(S.combo / 15)); cEl.style.fontSize = (1 + Math.min(S.combo, 60) / 200).toFixed(2) + 'em'; void cEl.offsetWidth; cEl.classList.add('bump'); }
-    if ([10, 20, 30, 50, 75, 100, 150, 200, 300, 400, 500].indexOf(S.combo) >= 0) { big(S.combo + ' コンボ!', 'yel'); SFX.combo(S.combo / 10); }
+    if ([10, 20, 30, 50, 75, 100, 150, 200, 300, 400, 500].indexOf(S.combo) >= 0) { big(S.combo + ' コンボ!', S.room ? 'yel cmb' : 'yel'); SFX.combo(S.combo / 10); }
   }
   function onMiss(g) {
     const A = S.ai;
@@ -545,7 +598,8 @@ function main() {
       a.sh.rotation.set(ux, 0, a.s * uz); a.el.rotation.set(fx, 0, a.s * fz); }
     if (R.acc.dangle) for (let i = 0; i < R.acc.dangle.length; i++) R.acc.dangle[i].rotation.z = clamp(-hs.y * 1.6 - hs.z * 2 + Math.sin(t * 9 + i) * R.sq * 0.5, -1.4, 1.4);
     animSwell(R, dt);
-    shadow.position.set(x, 0.012, clamp(z, -9, 1)); const ss = 0.42 * d.w / (1 + y * 0.7); shadow.scale.set(ss, ss * 0.6, 1); shadow.visible = R.body.visible && y < 5 && !S.room;
+    shadow.position.set(x, 0.012, clamp(z, -9, 1)); const ss = 0.42 * d.w / (1 + y * 0.7); shadow.scale.set(ss * 2.7, ss * 1.75, 1); shadow.visible = R.body.visible && y < 5 && !S.room;
+    shadow2.position.set(x, 0.014, clamp(z, -9, 1) + 0.02); shadow2.scale.set(ss * 1.25, ss * 0.75, 1); shadow2.visible = shadow.visible && y < 0.6; shadow2.material.opacity = 0.75 * (1 - y / 0.6); shadow.material.opacity = 1 / (1 + y * 0.8);
     // 顔
     const woozy = (S.gauge > d.tough * 0.86 && playing) || (S.sp && S.sp.t > 0.9);
     let ex = S.fake ? (S.fake.t < T_GUARD ? 'smug' : S.fake.t < T_RET ? 'angry' : 'hen') : A.mode === 'down' ? (ov.expr || 'dizzy') : A.hitT > 0 ? 'hit' : S.room ? (MOOD_EX[A.mood ? A.mood.name : 'nasty'] || 'idle') : (woozy && !d.happy) ? 'dizzy' : (A.smug > 0 || (d.happy && R.lv >= 3)) ? 'smug' : 'idle';
@@ -567,17 +621,48 @@ function main() {
       scene.background = new THREE.Color(st.bg); scene.fog = new THREE.Fog(st.fog[0], st.fog[1], st.fog[2]);
       hemi.color.set(st.hemi[0]); hemi.groundColor.set(st.hemi[1]); hemi.intensity = st.hemi[2];
       sun.color.set(st.sun[0]); sun.intensity = st.sun[1]; sun.position.set(st.sun[2][0], st.sun[2][1], st.sun[2][2]);
+      applyLook(st); stageFx();
     }
+    lookChar(S.R); QS.skip = 1.2;
     BND = S.stage.bnd || { zMin: -2, xMax: 1 };
     S.room = !!d.room; resize();
     resetFoe();
   }
+  /* 第7弾: 背景ごとの明かり(ふちの光の色・横からの色の明かり・明るさ・映りこみ)。背景に look が無ければ 空の色から決める */
+  function applyLook(st) {
+    const L = st.look || {}, rc = L.rim ? L.rim[0] : st.hemi[0], c = new THREE.Color(rc);
+    LOOK.rim.value.set(c.r, c.g, c.b, L.rim ? L.rim[1] : 0.5);
+    const f = L.fill || [rc, 0.3, [-3, 1.5, 1]]; _fc.set(f[0]).multiplyScalar(f[1]); LOOK.fill.value.set(_fc.r, _fc.g, _fc.b); fillPos.set(f[2][0], f[2][1], f[2][2]);
+    renderer.toneMappingExposure = (L.exp || 1.06) * 1.08;   // 色の整えで 中くらいの明るさが少し暗くなる分を もどす
+  }
+  /* キャラの材質に つやと ふちの光を足す(肌は少しつやっぽく・服は ひかえめ)。あとから足された たんこぶ等も 0.5秒ごとに拾う */
+  const _sk = new THREE.Color();
+  function lookChar(R) {
+    _sk.set(R.def.face.skin);
+    R.root.traverse(function (o) { const m = o.material; if (!o.isMesh || !m || Array.isArray(m) || m.userData.look) return;
+      const skin = !!m.map || (m.color && Math.abs(m.color.r - _sk.r) + Math.abs(m.color.g - _sk.g) + Math.abs(m.color.b - _sk.b) < 0.02);
+      polish(m, skin ? 0.14 : 0.05, skin ? 18 : 9, 1); });
+  }
+  /* 画質の自動調整: 2.5秒ずつ測って、1コマが 平均 25ms より遅ければ(1秒に40コマ未満)、画面の細かさを 1段下げる */
+  const QS = { acc: 0, n: 0, last: 0, skip: 2, lock: /[#&]hq/.test(HASH) };
+  if (/[#&]lq/.test(HASH)) QUAL.lvl = 3;
+  function prMax() { return Math.min(devicePixelRatio || 1, [2, 1.5, 1.2, 1][QUAL.lvl]); }
+  function setQual(l) { QUAL.lvl = l; renderer.setPixelRatio(prMax()); renderer.setSize(W, H, false); stageFx(); }
+  function stageFx() { if (S.stage) S.stage.group.traverse(function (o) { if (o.userData.fx) o.visible = QUAL.lvl < 2; }); }   // 遅い機械では 背景の光の板を消す
+  function quality(now) {
+    const raw = (now - QS.last) / 1000; QS.last = now;
+    if (QS.skip > 0) { QS.skip -= Math.min(raw, 0.1); QS.acc = QS.n = 0; return; }
+    if (QS.lock || document.hidden || raw > 0.25 || raw <= 0) { QS.acc = QS.n = 0; return; }
+    QS.acc += raw; QS.n++;
+    if (QS.acc >= 2.5) { const avg = QS.acc / QS.n; QS.acc = QS.n = 0; if (avg > 0.0255 && QUAL.lvl < 3) { setQual(QUAL.lvl + 1); QS.skip = 0.6; } }
+  }
   function makePortraits() {
     const ps = new THREE.Scene(), pc = new THREE.PerspectiveCamera(30, 1.2, 0.1, 20);
     ps.add(new THREE.HemisphereLight(0xffffff, 0x8a8a9a, 1.35)); const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(1, 2, 3); ps.add(dl);
+    LOOK.rim.value.set(1, 0.95, 0.9, 0.45); LOOK.fill.value.set(0.35, 0.3, 0.34); LOOK.fillDir.value.set(-0.8, 0.3, 0.5).normalize(); LOOK.hit.value.w = 0;
     renderer.setPixelRatio(1); renderer.setSize(264, 220, false);
     CHARS.forEach(function (d, i) {
-      const R = buildChar(d); ps.add(R.root); ps.background = new THREE.Color(CARD_BG[d.stage] || 0x888888);
+      const R = buildChar(d); lookChar(R); ps.add(R.root); ps.background = new THREE.Color(CARD_BG[d.stage] || 0x888888);
       R.hips.position.y = R.L; R.arms.forEach(function (a, k) { const p = d.arms[k]; a.sh.rotation.set(p.ux, 0, a.s * p.uz); a.el.rotation.set(p.fx, 0, a.s * p.fz); });
       const hy = R.L + R.T + 0.05 + R.hr * 0.95, dist = R.hr * (d.room ? 4.6 : 6.4) + 0.75;
       pc.position.set(0.12, hy + 0.02, dist); pc.lookAt(0, hy - R.hr * (d.room ? 0.1 : 0.5), 0); R.root.rotation.y = -0.18; R.head.rotation.x = -0.06;
@@ -625,10 +710,10 @@ function main() {
     S.cmtN = CHARS[i].chatty ? 3 : 10; spEl.className = ''; sukiEl.className = ''; gloveMat.color.set(0xe21f26); gloveMat2.color.set(0xc5161d);
     const tm = /[#&]t=(\d+)/.exec(HASH); if (tm) S.time = +tm[1]; S.time0 = S.time;
     const lm = /[#&]lv=(\d)/.exec(HASH); if (lm && +lm[1]) applyProg(LV_AT[+lm[1] - 1] + 0.01, false);
-    $('hits').firstChild.nodeValue = '0'; $('combo').className = 'stroke'; $('foeName').textContent = d.room ? (d.foe || 'なぐりたい放題') : d.name; show('gaugeWrap', !d.room);
+    $('hits').firstChild.nodeValue = '0'; $('combo').className = 'stroke'; $('foeName').textContent = d.room ? (d.foe || 'なぐりたい放題') : d.name; show('gaugeWrap', !d.room); $('comboWrap').style.visibility = d.room ? 'hidden' : '';   // 特別ステージは 発数=コンボなので コンボの字は出さない(字が重なるため)
     show('select', false); show('result', false); show('pause', false); show('warn', false); show('hud', true); show('ready', true);
     $('readyWho').textContent = d.room ? (d.ready || '♡ ごほうびの部屋 ♡') : 'VS ' + d.name; $('readyTxt').textContent = 'READY…';
-    S.state = 'ready'; S.readyT = 0; gl[0].t = gl[1].t = -1;
+    S.state = 'ready'; S.readyT = 0; S.readyGo = 0; $('readyTxt').classList.remove('go'); gl[0].t = gl[1].t = -1;
     say(d.lines[0], 'taunt', 1.3);
     SFX.bgm(true, [55, 62, 49, 58, 65, 52, 46, 61, 55, 50, 44, 65][i]);
   }
@@ -640,13 +725,18 @@ function main() {
     const d = S.R.def, r = S.hits / d.par;
     const isNew = S.hits > (best[d.id] || 0);
     if (isNew) { best[d.id] = S.hits; try { localStorage.setItem(CFG.BEST_KEY, JSON.stringify(best)); } catch (e) {} }
-    $('resHits').firstChild.nodeValue = String(S.hits);
+    countUp($('resHits'), S.hits); const rk = $('resRank'); rk.classList.remove('stamp'); void rk.offsetWidth; rk.classList.add('stamp');
     $('resRank').textContent = d.room ? (r < 0.5 ? 'ちょっとスッキリ' : r < 1 ? 'だいぶスッキリ' : r < 1.3 ? '超スッキリ!' : 'スッキリの神!!') : (r < 0.35 ? 'なでなで級' : r < 0.7 ? 'ビンタ級' : r < 1 ? 'ゲンコツ級' : r < 1.4 ? '鉄拳級' : '鬼神級');
     $('resStats').innerHTML = (d.room ? '' : 'ダウンさせた回数 ' + S.downs + '回 / ') + 'たんこぶ ' + S.R.bumpG.length + 'こ' + ' / 最大 ' + S.maxCombo + 'コンボ' + (S.spCount ? ' / 必殺 ' + S.spCount + '回' : '') + '<br>最高 ' + (best[d.id] || 0) + '発';
     show('resNew', isNew && S.hits > 0); $('resFace').src = portraits[S.ci] || ''; $('resByeTxt').textContent = '「' + d.bye + '」';
     $('resUnlock').textContent = d.room ? '' : boxOpen() ? '♡ ひみつの箱が ひらいているよ(いちばん下を見てね)♡' : 'ひみつの箱まで あと: ' + boxLeft().join('・') + ' を ダウン';
     show('hud', false); show('result', true); S.state = 'result'; S.plays++;
     if (isNew) SFX.cheer();
+  }
+  /* 第7弾: 結果の数字を 0 から いっきに 数え上げる(気持ちよさ)。最後は かならず本当の数 */
+  function countUp(el, n) {
+    const t0 = performance.now(), dur = Math.min(0.9, 0.25 + n / 400) * 1000; el.classList.add('count');
+    (function step(now) { const k = Math.min(1, (now - t0) / dur); el.firstChild.nodeValue = String(Math.round(n * (1 - Math.pow(1 - k, 3)))); if (k < 1 && S.state === 'result') requestAnimationFrame(step); else { el.firstChild.nodeValue = String(n); el.classList.remove('count'); } })(t0);
   }
   function toSelect() {
     S.fake = null; fist.visible = false; fistArm.visible = false;
@@ -681,7 +771,7 @@ function main() {
 
   function resize() {
     W = innerWidth; H = innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(W, H, false);
+    renderer.setPixelRatio(prMax()); renderer.setSize(W, H, false);
     ASP = W / H; camera.aspect = ASP;
     baseFov = ASP < 1 ? 60 : 48; TANH = Math.tan(baseFov * PI / 360);
     let dz = 0.85;
@@ -689,7 +779,7 @@ function main() {
       const R = S.R, hy = R.L + R.T + 0.05 + R.hr * 0.95, dW = R.hr * 2.3 / 1.15 / (2 * TANH * ASP), dH = R.hr * 2.5 / 0.74 / (2 * TANH);
       camBase.set(0, hy + R.hr * 0.12, Math.max(dW, dH)); LOOKY = hy + R.hr * 0.12; dz = 0.3; restScale = 0.34; hitScale = 0.55;
     } else { camBase.set(0, ASP < 1 ? 1.42 : 1.25, ASP < 1 ? 3.0 : 3.1); LOOKY = ASP < 1 ? 1.17 : 1.0; restScale = 1; hitScale = 1.45; }
-    camera.fov = baseFov; camera.updateProjectionMatrix(); camera.position.copy(camBase); camera.lookAt(0, LOOKY, 0);
+    camera.fov = baseFov; camera.updateProjectionMatrix(); camera.position.copy(camBase); camera.lookAt(0, LOOKY, 0); camera.updateMatrixWorld(); camAim.copy(camera); camAim.updateMatrixWorld();
     const hh = TANH * dz, hw = hh * ASP;
     for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; restPos[i].set(s * Math.min(hw * 0.7, 0.36), -hh * 1.0, -dz); shoulder[i].set(s * Math.min(hw * 1.15, 0.6), -hh * 1.7 - 0.3 * restScale, 0.3 * restScale); }
   }
@@ -710,7 +800,7 @@ function main() {
       let dt = rdt * ts;
       if (S.hitstop > 0) { S.hitstop -= rdt; dt = 0; }
       S.T += dt;
-      if (S.state === 'ready') { S.readyT += rdt; if (S.readyT > 0.8 && $('readyTxt').textContent !== 'FIGHT!') { $('readyTxt').textContent = S.room ? 'なぐれ〜!' : 'FIGHT!'; SFX.bell(1); } if (S.readyT > 1.25) { S.state = 'play'; show('ready', false); if (S.plays === 0 && !AUTO) { $('hint').textContent = S.room ? 'どこでもいいから 連打!' : '相手をタップして殴れ!'; show('hint', true); setTimeout(function () { show('hint', false); }, 2600); } if (/down/.test(HASH)) { S.gauge = 9999; startDown(); } if (/[#&]sp/.test(HASH)) startSpecial(); if (/[#&]fk/.test(HASH)) S.fakeT = 0.6; } }
+      if (S.state === 'ready') { S.readyT += rdt; if (S.readyT > 0.8 && !S.readyGo) { S.readyGo = 1; const rt = $('readyTxt'); rt.textContent = S.room ? 'なぐれ〜!' : 'FIGHT!'; rt.classList.remove('go'); void rt.offsetWidth; rt.classList.add('go'); SFX.bell(1); } if (S.readyT > 1.25) { S.state = 'play'; show('ready', false); if (S.plays === 0 && !AUTO) { $('hint').textContent = S.room ? 'どこでもいいから 連打!' : '相手をタップして殴れ!'; show('hint', true); setTimeout(function () { show('hint', false); }, 2600); } if (/down/.test(HASH)) { S.gauge = 9999; startDown(); } if (/[#&]sp/.test(HASH)) startSpecial(); if (/[#&]fk/.test(HASH)) S.fakeT = 0.6; } }
       if (S.state === 'play') {
         const pt = S.time; if (!S.sp) S.time -= rdt; if (S.room && !S.fake) S.fakeT -= rdt;   // 殴るふりは 本物の時計で数える(1分のどこかで 必ず1回) S.comboT -= dt; S.lastHit += dt; S.spCD -= rdt;
         if (S.comboT <= 0 && S.combo) { S.combo = 0; $('combo').className = 'stroke'; }
@@ -728,7 +818,15 @@ function main() {
       camKick.vx += (-90 * camKick.x - 12 * camKick.vx) * rdt; camKick.x = clamp(camKick.x + camKick.vx * rdt, -0.3, 0.3);
       const sk = S.room ? (S.fake ? 0.9 : 0.35) : 1, fx = S.R && !S.room ? clamp(S.R.body.position.x, -1.5, 1.5) : 0;
       camera.position.set(camBase.x + (Math.random() - 0.5) * S.shake * 0.07 * sk + camKick.x * sk + (S.room ? Math.sin(S.T * 0.7) * 0.035 : fx * 0.1), camBase.y + (Math.random() - 0.5) * S.shake * 0.07 * sk + Math.sin(S.T * 1.1) * 0.006, camBase.z);
+      S.push *= Math.exp(-11 * rdt); S.roll *= Math.exp(-7 * rdt); S.hitL *= Math.exp(-16 * rdt);
       camera.fov = baseFov - S.fovKick * (S.room ? 0.6 : 1); camera.updateProjectionMatrix(); camera.lookAt(fx * 0.22, LOOKY, 0);
+      camera.updateMatrixWorld(); camAim.copy(camera); camAim.updateMatrixWorld();
+      camera.position.z -= S.push * (S.room ? 0.04 : 0.15); if (Math.abs(S.roll) > 0.0005) camera.rotateZ(S.roll);
+      camera.updateMatrixWorld();
+      if (S.hitL > 0.01) { _v.copy(hitPos).applyMatrix4(camera.matrixWorldInverse); LOOK.hit.value.set(_v.x, _v.y, _v.z, S.hitL * (S.room ? 1.6 : 2.6)); } else LOOK.hit.value.w = 0;
+      LOOK.fillDir.value.copy(fillPos).normalize().transformDirection(camera.matrixWorldInverse);
+      updateFx(rdt, dt); if (S.R && (S.lookT = (S.lookT || 0) - rdt) <= 0) { S.lookT = 0.5; lookChar(S.R); }
+      quality(now);
       if (S.flash > 0.005) { S.flash *= Math.exp(-14 * rdt); $('flash').style.opacity = S.flash.toFixed(3); } else if (S.flash) { S.flash = 0; $('flash').style.opacity = '0'; }
       // 表示
       if (S.state === 'play' || S.state === 'finish' || S.state === 'ready') {
@@ -749,7 +847,7 @@ function main() {
   buildGrid();
   loadChar(Math.floor(Math.random() * ROOM_I));
   window.__booted = true;
-  window.__g = { S: S, CHARS: CHARS, start: startGame, down: function () { S.gauge = 9999; startDown(); }, special: startSpecial, lv: function (n) { applyProg(n ? LV_AT[n - 1] + 0.01 : 0, true); }, prog: function (p) { applyProg(p, true); }, volumes: volumes, punch: punch, result: showResult };
+  window.__g = { renderer: renderer, scene: scene, QUAL: QUAL, S: S, CHARS: CHARS, start: startGame, down: function () { S.gauge = 9999; startDown(); }, special: startSpecial, lv: function (n) { applyProg(n ? LV_AT[n - 1] + 0.01 : 0, true); }, prog: function (p) { applyProg(p, true); }, volumes: volumes, punch: punch, result: showResult };
   requestAnimationFrame(function (t) { last = t; frame(t); });
   if (/play/.test(HASH)) { const m = /[#&]c=(\d+)/.exec(HASH); warned = true; startGame(m ? clamp(+m[1] - 1, 0, CHARS.length - 1) : 0); }
 }
